@@ -127,7 +127,7 @@ curl -fsSL https://raw.githubusercontent.com/filoucrackeur/fpm-monitor/main/inst
 ./install.sh --bin target/release/fpm-monitor
 
 # choisir la release et/ou la destination
-./install.sh --version 1.8.0 --dir "$HOME/.local/bin"
+./install.sh --version 1.8.1 --dir "$HOME/.local/bin"
 
 # le désinstaller
 ./install.sh --uninstall

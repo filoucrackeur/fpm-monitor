@@ -4,7 +4,7 @@
 # Usage:
 #   curl -fsSL https://raw.githubusercontent.com/filoucrackeur/fpm-monitor/main/install.sh | sh
 #   ./install.sh --bin target/release/fpm-monitor
-#   ./install.sh --version 1.8.0 --dir "$HOME/.local/bin"
+#   ./install.sh --version 1.8.1 --dir "$HOME/.local/bin"
 #
 # The script detects the operating system and CPU architecture, then installs
 # the matching release binary (or a local one given with --bin) as
@@ -46,7 +46,7 @@ Options:
   -b, --bin PATH       Install this local binary instead of downloading one.
   -d, --dir DIR        Install into DIR instead of the platform default.
   -v, --version TAG    Release to download (default: latest).
-                       Accepts "1.8.0" or "v1.8.0".
+                       Accepts "1.8.1" or "v1.8.1".
       --no-sudo        Never use sudo; fail if DIR is not writable.
   -u, --uninstall      Remove the installed $PROGRAM binary.
   -h, --help           Show this help and exit.
@@ -58,7 +58,7 @@ Defaults:
 Examples:
   $0
   $0 --bin target/release/$PROGRAM
-  $0 --version 1.8.0 --dir "\$HOME/.local/bin"
+  $0 --version 1.8.1 --dir "\$HOME/.local/bin"
   $0 --uninstall
 EOF
   exit 0
