@@ -96,8 +96,12 @@ fn row_cells(row: &Row, style: &Style) -> Vec<Cell> {
         _ => "-".to_string(),
     };
 
+    let name = match &row.version {
+        Some(version) => format!("{} ({version})", row.name),
+        None => row.name.clone(),
+    };
     vec![
-        Cell::new(style, &row.name, Some(Color::White), true),
+        Cell::new(style, &name, Some(Color::White), true),
         Cell::new(style, pm.unwrap_or("?"), Some(type_color(pm)), false),
         Cell::new(style, &row.workers.to_string(), Some(workers_color), false),
         Cell::new(

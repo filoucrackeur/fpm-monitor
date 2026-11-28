@@ -1,9 +1,12 @@
 use crate::config::{Config, PoolConfig};
 use crate::proc::{PoolScan, ScanResult, Worker};
 use std::collections::HashSet;
+use std::path::{Path, PathBuf};
 
 pub struct Row {
     pub name: String,
+    /// PHP-FPM version of the master running this pool.
+    pub version: Option<String>,
     pub cfg: Option<PoolConfig>,
     pub workers: usize,
     pub running: usize,
@@ -34,7 +37,19 @@ pub fn build_rows(scan: ScanResult, cfg: &Config) -> Vec<Row> {
     names
         .into_iter()
         .map(|name| {
-            let sc = scan.pools.iter().find(|p| p.name == name).cloned();
+            let wanted_version = cfg.pools.get(&name).and_then(|c| c.version.clone());
+            // Prefer the run with the same PHP version; fall back to an
+            // unversioned run only when no exact match exists.
+            let sc = scan
+                .pools
+                .iter()
+                .find(|p| p.name == name && p.version == wanted_version)
+                .or_else(|| {
+                    scan.pools
+                        .iter()
+                        .find(|p| p.name == name && (p.version.is_none() || wanted_version.is_none()))
+                })
+                .cloned();
             let workers = sc.as_ref().map(|p| p.workers.len()).unwrap_or(0);
             let running = sc
                 .as_ref()
@@ -56,6 +71,10 @@ pub fn build_rows(scan: ScanResult, cfg: &Config) -> Vec<Row> {
             };
 
             Row {
+                version: cfg
+                    .as_ref()
+                    .and_then(|c| c.version.clone())
+                    .or_else(|| sc.as_ref().and_then(|s| s.version.clone())),
                 cfg,
                 name,
                 workers,
@@ -81,6 +100,7 @@ pub fn mock_scan() -> ScanResult {
             .collect();
         PoolScan {
             name: name.to_string(),
+            version: None,
             workers,
         }
     };
@@ -89,11 +109,13 @@ pub fn mock_scan() -> ScanResult {
     pools.push(mk("legacy", 2, 2));
     pools.push(PoolScan {
         name: "app".to_string(),
+        version: None,
         workers: Vec::new(),
     });
     ScanResult {
         pools,
         masters: vec![4242],
+        master_info: Vec::new(),
     }
 }
 
@@ -121,19 +143,37 @@ pub fn mock_config() -> Config {
     };
 
     let mut pools = HashMap::new();
-    pools.insert(
-        "www".to_string(),
-        pool("www-data", "static", 8, 500, "9000"),
-    );
+    let mut www = pool("www-data", "static", 8, 500, "9000");
+    www.name = "www".to_string();
+    www.version = Some("8.2".to_string());
+    www.config_file = Some(PathBuf::from("/etc/php/8.2/fpm/pool.d/www.conf"));
+    pools.insert("www".to_string(), www);
     let mut api = pool("api", "dynamic", 10, 10, "9001");
+    api.name = "api".to_string();
+    api.version = Some("8.3".to_string());
+    api.config_file = Some(PathBuf::from("/etc/php/8.3/fpm/pool.d/api.conf"));
     api.min_spare_servers = Some(2);
     api.max_spare_servers = Some(8);
     pools.insert("api".to_string(), api);
-    pools.insert("app".to_string(), pool("app", "ondemand", 3, 1000, "9002"));
+    let mut app = pool("app", "ondemand", 3, 1000, "9002");
+    app.name = "app".to_string();
+    app.version = Some("8.2".to_string());
+    app.config_file = Some(PathBuf::from("/etc/php/8.2/fpm/pool.d/app.conf"));
+    pools.insert("app".to_string(), app);
+
+    let config_files = ["/etc/php/8.2/fpm/php-fpm.conf", "/etc/php/8.3/fpm/php-fpm.conf"]
+        .iter()
+        .map(|p| crate::config::ConfigFile {
+            path: PathBuf::from(p),
+            version: crate::config::version_from_path(Path::new(p)),
+        })
+        .collect();
 
     Config {
         pools,
+        config_files,
         global_max_requests: None,
+        global_memory_limit: Some(128 * 1024 * 1024),
         globals: vec![("pid.file".to_string(), "/run/php-fpm.pid".to_string())],
     }
 }
@@ -145,6 +185,7 @@ pub fn mock_rows(cfg: &Config) -> Vec<Row> {
     let scan = |name: &str, states: &[char], rss: i64| {
         Some(PoolScan {
             name: name.to_string(),
+            version: cfg.pools.get(name).and_then(|c| c.version.clone()),
             workers: states
                 .iter()
                 .enumerate()
@@ -161,6 +202,7 @@ pub fn mock_rows(cfg: &Config) -> Vec<Row> {
         Row {
             cfg: take("www"),
             name: "www".to_string(),
+            version: cfg.pools.get("www").and_then(|c| c.version.clone()),
             workers: 3,
             running: 1,
             idle: 2,
@@ -171,6 +213,7 @@ pub fn mock_rows(cfg: &Config) -> Vec<Row> {
         Row {
             cfg: take("api"),
             name: "api".to_string(),
+            version: cfg.pools.get("api").and_then(|c| c.version.clone()),
             workers: 10,
             running: 9,
             idle: 1,
@@ -185,6 +228,7 @@ pub fn mock_rows(cfg: &Config) -> Vec<Row> {
         Row {
             cfg: take("app"),
             name: "app".to_string(),
+            version: cfg.pools.get("app").and_then(|c| c.version.clone()),
             workers: 0,
             running: 0,
             idle: 0,
@@ -195,6 +239,7 @@ pub fn mock_rows(cfg: &Config) -> Vec<Row> {
         Row {
             cfg: None,
             name: "legacy".to_string(),
+            version: None,
             workers: 2,
             running: 2,
             idle: 0,
@@ -229,6 +274,7 @@ mod tests {
             pools: vec![
                 PoolScan {
                     name: "api".to_string(),
+                    version: None,
                     workers: vec![
                         Worker {
                             pid: 2,
@@ -244,6 +290,7 @@ mod tests {
                 },
                 PoolScan {
                     name: "orphan".to_string(),
+                    version: None,
                     workers: vec![Worker {
                         pid: 4,
                         state: 'S',
@@ -252,6 +299,7 @@ mod tests {
                 },
             ],
             masters: vec![1],
+            master_info: Vec::new(),
         };
 
         let rows = build_rows(scan, &cfg);
@@ -280,6 +328,7 @@ mod tests {
             ScanResult {
                 pools: Vec::new(),
                 masters: Vec::new(),
+                master_info: Vec::new(),
             },
             &Config::default(),
         );

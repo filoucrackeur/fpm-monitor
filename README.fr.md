@@ -36,8 +36,25 @@ et cette documentation est traduite en 22 langues.
     requêtes lentes (`slowlog`) et du **journal d'accès** (`access.log`, codes HTTP
     colorés), dans des sous-onglets.
   - **Configurations** : directives lues dans les fichiers (`global` + pools) dans des sous-onglets.
+- **Versions multiples de PHP-FPM** : les configurations dans
+  `/etc/php/<version>/fpm`, `/usr/local/etc/php/<version>` et les installations
+  Homebrew sont détectées séparément. La version est déduite du chemin de
+  configuration et du processus maître, affichée en pastille à côté de chaque
+  pool, listée dans la page Configurations, et distinguée quand deux versions
+  définissent le même pool (`www@8.2`, `www@8.3`).
 - **Tableau de bord web** (`--watch`) : les mêmes quatre vues dans le navigateur,
-  servies sur `http://127.0.0.1:8471` par un serveur HTTP sans dépendance. Le port
+  plus un menu **PHP info** listant chaque pool : la sélection affiche le
+  `phpinfo()` généré par ce pool lui-même. Une flamme rouge unie apparaît juste à
+  gauche de la valeur de la mémoire uniquement lorsque celle-ci est rouge, dans
+  le tableau de surveillance et le graphique mémoire. La carte mémoire du haut
+  affiche aussi une flamme dès que la somme des RSS atteint 80 % de la RAM
+  disponible sur la machine ou du budget `memory_limit` PHP : la flamme passe de
+  l’orange (80 %) au rouge (100 % et plus). Les lignes de limite rouges en
+  pointillés et les zones rouges signalent toujours `max_children` et la mémoire
+  dans les graphiques ; sans `memory_limit` configuré, le RSS maximal observé
+  sert de référence. La légende de chaque graphique identifie la courbe mesurée
+  (trait plein) et chaque limite (trait en pointillés).
+  Servi sur `http://127.0.0.1:8471` par un serveur HTTP sans dépendance. Le port
   se règle avec `--port` ; les données sont échantillonnées en arrière-plan à
   `--interval` et la page conserve 60 points d'historique pour ses graphiques. Un
   menu de langue propose les 22 locales (par défaut : la langue du navigateur ou
@@ -79,8 +96,12 @@ Les valeurs de configuration utilisant `${NOM}` ou `${NOM:-valeur}` sont
 développées avec l'environnement du processus `fpm-monitor`, comme le fait PHP-FPM
 au démarrage. Si PHP-FPM a été lancé avec un autre environnement, transmettez les
 mêmes variables au moniteur afin que `user`, les chemins de socket et les chemins
-de journaux soient résolus à l'identique. L'onglet phpinfo cherche `php-cgi` puis
-les binaires versionnés de `php-cgi8.2` à `php-cgi8.6`.
+de journaux soient résolus à l'identique. Le menu **PHP info** liste chaque pool
+détecté : la sélection d'un pool lui demande son `phpinfo()` via FastCGI (son
+socket `listen`). Les réglages propres au pool (`php_admin_value` /
+`php_value`) sont donc affichés. Le script PHP temporaire est créé dans `/tmp`
+et doit être lisible par les workers du pool ; un pool sans directive `listen`
+ne peut pas être interrogé.
 
 ## Installation
 
@@ -219,8 +240,9 @@ cp fpm-monitor_<version>_amd64.deb /tmp/
 sudo apt install /tmp/fpm-monitor_<version>_amd64.deb
 ```
 
-L'onglet phpinfo nécessite le binaire CGI de PHP. Sous Debian/Ubuntu, installez-le
-avec `sudo apt install php-cgi`.
+Le menu PHP info envoie une requête FastCGI au socket `listen` de chaque pool :
+aucun binaire `php-cgi` n'est nécessaire, mais le pool doit être joignable et ses
+workers doivent pouvoir lire le script temporaire dans `/tmp`.
 
 Pour reconstruire localement les archives et les paquets à partir d'un répertoire
 `target/` existant :

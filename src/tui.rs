@@ -536,10 +536,14 @@ fn monitoring(rows: &[Row], masters: &[i32], w: usize) -> Vec<String> {
             None => SUBTLE,
         };
 
+        let name = match &row.version {
+            Some(version) => format!("{} ({version})", row.name),
+            None => row.name.clone(),
+        };
         lines.push(format!(
             "{}{:<w0$}{RESET} {} {} {} {} {} {}",
             BOLD,
-            row.name,
+            name,
             paint(&format!("{:<w1$}", c[0]), type_color(pm)),
             paint(&format!("{:>w2$}", c[1]), SUBTLE),
             paint(&format!("{:>w3$}", c[2]), run_c),
@@ -687,7 +691,11 @@ fn graphs(rows: &[Row], history: &[Sample], w: usize, content_h: usize, sel: usi
         .as_ref()
         .and_then(|c| c.pm.as_deref())
         .unwrap_or("?");
-    let left = format!("{BOLD}{}{RESET} {SUBTLE}· {}{RESET}", row.name, pm);
+    let name = match &row.version {
+        Some(version) => format!("{} ({version})", row.name),
+        None => row.name.clone(),
+    };
+    let left = format!("{BOLD}{}{RESET} {SUBTLE}· {}{RESET}", name, pm);
     lines.push(join_left_right(&left, &right_info(row), inner));
     lines.push(String::new());
 
@@ -1387,6 +1395,7 @@ mod tests {
     fn sample_row() -> Row {
         Row {
             name: "www".to_string(),
+            version: Some("8.2".to_string()),
             cfg: Some(crate::config::PoolConfig {
                 pm: Some("dynamic".to_string()),
                 listen: Some("127.0.0.1:9000".to_string()),
@@ -1404,6 +1413,7 @@ mod tests {
             backlog_max: Some(511),
             scan: Some(crate::proc::PoolScan {
                 name: "www".to_string(),
+                version: None,
                 workers: vec![
                     crate::proc::Worker {
                         pid: 10,
@@ -1482,6 +1492,7 @@ mod tests {
         let mut row = sample_row();
         row.scan = Some(crate::proc::PoolScan {
             name: "www".to_string(),
+            version: None,
             workers: vec![crate::proc::Worker {
                 pid: 42,
                 state: '?',

@@ -36,7 +36,23 @@ into 22 languages.
     queries (`slowlog`) and the **access log** (`access.log`, colorized HTTP
     codes), in sub-tabs.
   - **Configurations**: directives read from the files (`global` + pools) in sub-tabs.
-- **Web dashboard** (`--watch`): the same four views in the browser, served on
+- **Multiple PHP-FPM versions**: configs under `/etc/php/<version>/fpm`,
+  `/usr/local/etc/php/<version>` and Homebrew layouts are detected separately.
+  The PHP version is read from the config path and from each master process,
+  shown as a badge next to every pool, listed on the Configurations page, and
+  kept distinct when two versions define the same pool name (`www@8.2`,
+  `www@8.3`).
+- **Web dashboard** (`--watch`): the same four views in the browser, plus an
+  **PHP info** menu listing every pool: selecting one displays the `phpinfo()`
+  rendered by that pool itself. A solid red flame appears next to the memory
+  value only when that value is red, in the monitoring table and the memory
+  graph. The top memory card also gets a flame when the sum of worker RSS
+  reaches 80% of the available machine RAM or of the PHP `memory_limit` budget:
+  the flame shifts from orange (80%) to red (100% and above). Red dotted limit
+  lines and red zones still mark `max_children` and memory limits in the graphs;
+  when no `memory_limit` is set, the highest observed RSS is used as the
+  reference. Each graph legend names the measured curve (solid line) and every
+  limit (dashed line). Served on
   `http://127.0.0.1:8471` by a dependency-free HTTP server. The port is set with
   `--port`; data is sampled in the background at `--interval` and the page keeps
   60 points of history for its charts. A language menu offers the 22 locales
@@ -75,8 +91,11 @@ Configuration values using `${NAME}` or `${NAME:-default}` are expanded with
 the environment of the `fpm-monitor` process, like PHP-FPM does at startup.
 If PHP-FPM was started with a different environment, pass the same variables to
 the monitor so that `user`, socket paths and log paths resolve identically.
-The phpinfo tab looks for `php-cgi` and versioned binaries from `php-cgi8.2`
-through `php-cgi8.6`.
+The **PHP info** menu lists every detected pool. Selecting one asks that pool
+itself for `phpinfo()` over FastCGI (its `listen` socket), so pool-specific
+`php_admin_value` / `php_value` settings are shown. The temporary PHP script is
+placed in `/tmp` and must be readable by the pool's workers; a pool without a
+`listen` directive cannot be queried.
 
 ## Installation
 
@@ -213,8 +232,9 @@ cp fpm-monitor_<version>_amd64.deb /tmp/
 sudo apt install /tmp/fpm-monitor_<version>_amd64.deb
 ```
 
-The phpinfo tab needs the PHP CGI binary. On Debian/Ubuntu, install it with
-`sudo apt install php-cgi`.
+The PHP info menu sends a FastCGI request to each pool's `listen` socket: no
+`php-cgi` binary is needed, but the pool must be reachable and its workers must
+be able to read the temporary script in `/tmp`.
 
 To rebuild the archives and packages locally from an existing `target/`
 directory:

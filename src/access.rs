@@ -61,7 +61,13 @@ pub fn allowed_names(identity: &Identity, cfg: &Config) -> Option<HashSet<String
         cfg.pools
             .iter()
             .filter(|(_, pool)| identity.allows(pool))
-            .map(|(name, _)| name.clone())
+            .map(|(key, pool)| {
+                if pool.name.is_empty() {
+                    key.clone()
+                } else {
+                    pool.name.clone()
+                }
+            })
             .collect(),
     )
 }
@@ -75,7 +81,10 @@ pub fn filter_config(cfg: Config, allowed: &Option<HashSet<String>>) -> Config {
         pools: cfg
             .pools
             .into_iter()
-            .filter(|(name, _)| allowed.contains(name))
+            .filter(|(key, pool)| {
+                let name = if pool.name.is_empty() { key.as_str() } else { &pool.name };
+                allowed.contains(name)
+            })
             .collect(),
         ..cfg
     }
@@ -96,6 +105,7 @@ pub fn filter_scan(scan: ScanResult, allowed: &Option<HashSet<String>>) -> ScanR
             .filter(|pool| allowed.contains(&pool.name))
             .collect(),
         masters: Vec::new(),
+        master_info: Vec::new(),
     }
 }
 
@@ -215,6 +225,7 @@ mod tests {
             pools: vec![
                 crate::proc::PoolScan {
                     name: "www".into(),
+                    version: None,
                     workers: vec![Worker {
                         pid: 1,
                         state: 'S',
@@ -223,10 +234,12 @@ mod tests {
                 },
                 crate::proc::PoolScan {
                     name: "api".into(),
+                    version: None,
                     workers: Vec::new(),
                 },
             ],
             masters: vec![42],
+            master_info: Vec::new(),
         };
         let scan = filter_scan(scan, &Some(allowed));
         assert_eq!(scan.pools.len(), 1);
@@ -243,9 +256,11 @@ mod tests {
         let scan = ScanResult {
             pools: vec![crate::proc::PoolScan {
                 name: "api".into(),
+                version: None,
                 workers: Vec::new(),
             }],
             masters: vec![42],
+            master_info: Vec::new(),
         };
         assert!(filter_config(cfg.clone(), &None).pools.contains_key("api"));
         let kept = filter_scan(scan, &None);

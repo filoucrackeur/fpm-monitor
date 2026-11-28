@@ -11,8 +11,73 @@ pub const DEFAULT_CONF_FILES: &[&str] = &[
 pub const DEFAULT_POOL_DIRS: &[&str] =
     &["/etc/php-fpm.d", "/usr/local/etc/php-fpm.d", "/etc/php-fpm"];
 
+/// A discovered PHP-FPM configuration file, tagged with the PHP version when
+/// the installation layout makes it identifiable (`/etc/php/8.2/fpm/...`).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ConfigFile {
+    pub path: PathBuf,
+    pub version: Option<String>,
+}
+
+/// One installed PHP-FPM version, with the pools that belong to it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Installation {
+    pub version: Option<String>,
+    pub label: String,
+    pub configs: Vec<PathBuf>,
+    pub pools: Vec<String>,
+}
+
+/// Extracts a PHP version from a config or executable path.
+///
+/// Recognises `/etc/php/8.2/fpm/pool.d/www.conf`,
+/// `/opt/homebrew/etc/php/8.3/php-fpm.conf` and `php-fpm8.4` binaries.
+pub fn version_from_path(path: &Path) -> Option<String> {
+    let parts: Vec<String> = path
+        .components()
+        .map(|c| c.as_os_str().to_string_lossy().into_owned())
+        .collect();
+    let is_version = |s: &str| {
+        let mut dots = 0;
+        s.starts_with(|c: char| c.is_ascii_digit())
+            && s.chars().all(|c| {
+                if c == '.' {
+                    dots += 1;
+                    dots == 1
+                } else {
+                    c.is_ascii_digit()
+                }
+            })
+            && dots == 1
+    };
+    for (i, part) in parts.iter().enumerate() {
+        if is_version(part) {
+            let before = i.checked_sub(1).map(|j| parts[j].as_str()).unwrap_or("");
+            let after = parts.get(i + 1).map(String::as_str).unwrap_or("");
+            if before.contains("php") || after == "fpm" || after.starts_with("php") {
+                return Some(part.clone());
+            }
+        }
+        // Executable names such as php-fpm8.2 or php8.2-fpm.
+        for prefix in ["php-fpm", "php"] {
+            if let Some(rest) = part.strip_prefix(prefix) {
+                let digits: String = rest.chars().take_while(|c| c.is_ascii_digit() || *c == '.').collect();
+                if is_version(&digits) {
+                    return Some(digits);
+                }
+            }
+        }
+    }
+    None
+}
+
 #[derive(Debug, Clone, Default)]
 pub struct PoolConfig {
+    /// Real pool name from the `[pool]` section (the map key may carry a
+    /// `@version` suffix when several PHP versions define the same pool).
+    pub name: String,
+    pub version: Option<String>,
+    pub config_file: Option<PathBuf>,
     pub user: Option<String>,
     pub pm: Option<String>,
     pub listen: Option<String>,
@@ -24,14 +89,92 @@ pub struct PoolConfig {
     pub max_requests: Option<u32>,
     pub slowlog: Option<String>,
     pub access_log: Option<String>,
+    /// `php_admin_value[memory_limit]` / `php_value[memory_limit]`, in bytes.
+    pub memory_limit: Option<u64>,
     pub raw: Vec<(String, String)>,
 }
 
 #[derive(Debug, Default, Clone)]
 pub struct Config {
     pub pools: HashMap<String, PoolConfig>,
+    /// Every discovered configuration file and its detected version.
+    pub config_files: Vec<ConfigFile>,
     pub global_max_requests: Option<u32>,
+    /// Global `memory_limit`, in bytes, used when a pool does not override it.
+    pub global_memory_limit: Option<u64>,
     pub globals: Vec<(String, String)>,
+}
+
+impl Config {
+    /// Installations detected from the discovered files and the pools loaded
+    /// from them, sorted by version. Unversioned installs are listed last.
+    pub fn installations(&self) -> Vec<Installation> {
+        let mut map: HashMap<Option<String>, Installation> = HashMap::new();
+        for file in &self.config_files {
+            let entry = map.entry(file.version.clone()).or_insert_with(|| Installation {
+                version: file.version.clone(),
+                label: match &file.version {
+                    Some(v) => format!("PHP-FPM {v}"),
+                    None => "PHP-FPM".to_string(),
+                },
+                configs: Vec::new(),
+                pools: Vec::new(),
+            });
+            if !entry.configs.contains(&file.path) {
+                entry.configs.push(file.path.clone());
+            }
+        }
+        for pool in self.pools.values() {
+            let entry = map.entry(pool.version.clone()).or_insert_with(|| Installation {
+                version: pool.version.clone(),
+                label: match &pool.version {
+                    Some(v) => format!("PHP-FPM {v}"),
+                    None => "PHP-FPM".to_string(),
+                },
+                configs: pool.config_file.clone().into_iter().collect(),
+                pools: Vec::new(),
+            });
+            if !entry.pools.contains(&pool.name) {
+                entry.pools.push(pool.name.clone());
+            }
+        }
+        let mut out: Vec<Installation> = map.into_values().collect();
+        out.sort_by(|a, b| match (&a.version, &b.version) {
+            (Some(x), Some(y)) => x.cmp(y),
+            (Some(_), None) => std::cmp::Ordering::Less,
+            (None, Some(_)) => std::cmp::Ordering::Greater,
+            (None, None) => std::cmp::Ordering::Equal,
+        });
+        out
+    }
+}
+
+/// Parses a PHP size shorthand (`128M`, `256K`, `1G`, or plain bytes).
+fn parse_size(value: &str) -> Option<u64> {
+    let value = value.trim().trim_matches('"').trim_matches('\'');
+    let split = value
+        .find(|c: char| !c.is_ascii_digit() && c != '.')
+        .unwrap_or(value.len());
+    let (number, suffix) = value.split_at(split);
+    let n: f64 = number.parse().ok()?;
+    if !n.is_finite() || n < 0.0 {
+        return None;
+    }
+    let factor: u64 = match suffix.trim().to_ascii_uppercase().as_str() {
+        "K" | "KB" => 1_024,
+        "M" | "MB" => 1_048_576,
+        "G" | "GB" => 1_073_741_824,
+        "" => 1,
+        _ => return None,
+    };
+    Some((n * factor as f64) as u64)
+}
+
+fn memory_limit_key(key: &str) -> bool {
+    matches!(
+        key,
+        "memory_limit" | "php_admin_value[memory_limit]" | "php_value[memory_limit]"
+    )
 }
 
 /// Discovers the pool configuration files:
@@ -119,12 +262,90 @@ fn collect_php_versions(
     }
 }
 
+/// Same discovery as `discover`, with the PHP version attached to each file.
+pub fn discover_files(cli_path: Option<&Path>) -> Vec<ConfigFile> {
+    discover(cli_path)
+        .into_iter()
+        .map(|path| ConfigFile {
+            version: version_from_path(&path),
+            path,
+        })
+        .collect()
+}
+
 pub fn load(files: &[PathBuf]) -> Config {
-    let mut config = Config::default();
-    for f in files {
-        parse_file(f, &mut config);
+    let detailed: Vec<ConfigFile> = files
+        .iter()
+        .map(|path| ConfigFile {
+            version: version_from_path(path),
+            path: path.clone(),
+        })
+        .collect();
+    load_files(&detailed)
+}
+
+/// Loads versioned configurations. Pool names shared by several PHP versions
+/// become distinct entries (`www@8.2`, `www@8.3`) so both remain visible.
+pub fn load_files(files: &[ConfigFile]) -> Config {
+    let mut parsed: Vec<(ConfigFile, Config)> = Vec::new();
+    for file in files {
+        let mut config = Config::default();
+        parse_file(&file.path, &mut config);
+        for (key, pool) in config.pools.iter_mut() {
+            if pool.name.is_empty() {
+                pool.name = key.clone();
+            }
+            pool.version = file.version.clone();
+            pool.config_file = Some(file.path.clone());
+        }
+        parsed.push((file.clone(), config));
     }
-    config
+
+    let mut counts: HashMap<String, usize> = HashMap::new();
+    for (_, config) in &parsed {
+        for pool in config.pools.values() {
+            *counts.entry(pool.name.clone()).or_default() += 1;
+        }
+    }
+
+    let mut out = Config {
+        config_files: files.to_vec(),
+        ..Default::default()
+    };
+    for (file, config) in parsed {
+        out.globals.extend(config.globals);
+        if config.global_max_requests.is_some() {
+            out.global_max_requests = config.global_max_requests;
+        }
+        if config.global_memory_limit.is_some() {
+            out.global_memory_limit = config.global_memory_limit;
+        }
+        for (key, mut pool) in config.pools {
+            let store_key = if counts.get(&pool.name).copied().unwrap_or(0) > 1 {
+                format!(
+                    "{}@{}",
+                    pool.name,
+                    pool.version.as_deref().unwrap_or("local")
+                )
+            } else {
+                key
+            };
+            match out.pools.get_mut(&store_key) {
+                Some(existing) => {
+                    existing.raw.extend(pool.raw);
+                    if pool.user.is_some() { existing.user = pool.user; }
+                    if pool.pm.is_some() { existing.pm = pool.pm; }
+                    if pool.listen.is_some() { existing.listen = pool.listen; }
+                    if pool.max_children.is_some() { existing.max_children = pool.max_children; }
+                    if pool.memory_limit.is_some() { existing.memory_limit = pool.memory_limit; }
+                }
+                None => {
+                    out.pools.insert(store_key, pool);
+                }
+            }
+        }
+    }
+    out
 }
 
 fn parse_includes(conf: &Path, files: &mut Vec<PathBuf>, visited: &mut HashSet<PathBuf>) {
@@ -281,6 +502,15 @@ fn parse_file(path: &Path, config: &mut Config) {
                     p.max_requests = n;
                 } else {
                     config.global_max_requests = n;
+                }
+            }
+            key if memory_limit_key(key) => {
+                if let Some(bytes) = parse_size(&val) {
+                    if let Some(p) = current_pool(config, &section) {
+                        p.memory_limit = Some(bytes);
+                    } else {
+                        config.global_memory_limit = Some(bytes);
+                    }
                 }
             }
             "slowlog" => {
@@ -454,6 +684,30 @@ mod tests {
             Some("/var/log/php-fpm/www.access.log")
         );
 
+        fs::remove_dir_all(&dir).ok();
+    }
+
+    #[test]
+    fn parses_php_memory_limit() {
+        assert_eq!(parse_size("128M"), Some(134_217_728));
+        assert_eq!(parse_size("512K"), Some(524_288));
+        assert_eq!(parse_size("1G"), Some(1_073_741_824));
+        assert_eq!(parse_size("4096"), Some(4096));
+        assert_eq!(parse_size("unlimited"), None);
+
+        let mut dir = std::env::temp_dir();
+        dir.push(format!("fpm-monitor-test-mem-{}", std::process::id()));
+        fs::create_dir_all(&dir).unwrap();
+        let file = dir.join("php-fpm.conf");
+        let mut f = fs::File::create(&file).unwrap();
+        writeln!(f, "php_admin_value[memory_limit] = 64M").unwrap();
+        writeln!(f, "[www]").unwrap();
+        writeln!(f, "php_value[memory_limit] = 128M").unwrap();
+        f.sync_all().unwrap();
+
+        let config = load(&[file]);
+        assert_eq!(config.global_memory_limit, Some(67_108_864));
+        assert_eq!(config.pools["www"].memory_limit, Some(134_217_728));
         fs::remove_dir_all(&dir).ok();
     }
 
@@ -683,6 +937,60 @@ mod tests {
         assert_eq!(files.len(), 2);
         let config = load(&files);
         assert_eq!(config.pools.len(), 2);
+
+        fs::remove_dir_all(&dir).ok();
+    }
+
+    #[test]
+    fn detects_php_versions_in_paths() {
+        assert_eq!(
+            version_from_path(Path::new("/etc/php/8.2/fpm/pool.d/www.conf")).as_deref(),
+            Some("8.2")
+        );
+        assert_eq!(
+            version_from_path(Path::new("/opt/homebrew/etc/php/8.3/php-fpm.conf")).as_deref(),
+            Some("8.3")
+        );
+        assert_eq!(
+            version_from_path(Path::new("/usr/sbin/php-fpm8.4")).as_deref(),
+            Some("8.4")
+        );
+        assert_eq!(version_from_path(Path::new("/etc/php-fpm.conf")), None);
+        assert_eq!(version_from_path(Path::new("/tmp/php-fpm.conf")), None);
+    }
+
+    #[test]
+    fn keeps_same_named_pools_from_two_php_versions() {
+        let mut dir = std::env::temp_dir();
+        dir.push(format!("fpm-monitor-test-multi-{}", std::process::id()));
+        let older = dir.join("php/8.2/fpm/pool.d");
+        let newer = dir.join("php/8.3/fpm/pool.d");
+        fs::create_dir_all(&older).unwrap();
+        fs::create_dir_all(&newer).unwrap();
+        fs::write(older.join("www.conf"), "[www]\npm.max_children = 5\n").unwrap();
+        fs::write(newer.join("www.conf"), "[www]\npm.max_children = 9\n").unwrap();
+
+        let files = vec![
+            ConfigFile {
+                path: older.join("www.conf"),
+                version: Some("8.2".to_string()),
+            },
+            ConfigFile {
+                path: newer.join("www.conf"),
+                version: Some("8.3".to_string()),
+            },
+        ];
+        let config = load_files(&files);
+        assert_eq!(config.pools["www@8.2"].max_children, Some(5));
+        assert_eq!(config.pools["www@8.3"].max_children, Some(9));
+        assert_eq!(config.pools["www@8.2"].name, "www");
+        assert_eq!(config.pools["www@8.3"].version.as_deref(), Some("8.3"));
+
+        let installs = config.installations();
+        assert_eq!(installs.len(), 2);
+        assert_eq!(installs[0].version.as_deref(), Some("8.2"));
+        assert_eq!(installs[1].version.as_deref(), Some("8.3"));
+        assert!(installs[0].pools.contains(&"www".to_string()));
 
         fs::remove_dir_all(&dir).ok();
     }

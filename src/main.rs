@@ -1,6 +1,7 @@
 mod access;
 mod config;
 mod data;
+mod fastcgi;
 mod i18n;
 mod logs;
 mod phpinfo;
@@ -137,8 +138,8 @@ fn main() {
         return;
     }
 
-    let files = config::discover(cli_config.as_deref());
-    let full_cfg = config::load(&files);
+    let files = config::discover_files(cli_config.as_deref());
+    let full_cfg = config::load_files(&files);
     let identity = access::Identity::current();
     let allowed = access::allowed_names(&identity, &full_cfg);
     let cfg = access::filter_config(full_cfg, &allowed);

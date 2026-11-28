@@ -259,7 +259,7 @@
   header nav {
     display: flex; gap: 4px; margin-inline-start: 8px; padding: 0;
     max-width: 100%; border-bottom: 0;
-    overflow-x: auto; scrollbar-width: none;
+    overflow: visible;
   }
   header nav::-webkit-scrollbar { display: none; }
   .brand { display: flex; align-items: center; gap: 10px; min-width: 0; }
@@ -346,13 +346,32 @@
   }
   nav button:hover { color: #fff; background: rgba(255, 255, 255, 0.06); }
   nav button.active { color: #fff; background: rgba(0, 0, 0, 0.18); border-bottom-color: transparent; }
-  nav button kbd {
-    display: inline-flex; align-items: center; justify-content: center;
-    min-width: 18px; height: 18px; margin-inline-start: 8px;
-    padding: 0 5px; border-radius: 999px;
-    background: #fff; color: var(--accent);
-    font: 600 11px var(--font-mono); line-height: 1;
+  /* PHP info: a header menu with one submenu entry per pool. */
+  .php-menu { position: relative; display: inline-flex; flex: 0 0 auto; }
+  .php-menu button {
+    appearance: none; border: 0; background: transparent; cursor: pointer;
+    display: inline-flex; align-items: center; gap: 6px;
+    color: #efedfd; font-weight: 600; font-size: 15px;
+    min-height: 44px; padding: 8px 14px; border-radius: 8px;
+    white-space: nowrap;
   }
+  .php-menu button:hover { color: #fff; background: rgba(255, 255, 255, 0.06); }
+  .php-menu.active button { color: #fff; background: rgba(0, 0, 0, 0.18); }
+  .php-menu-list {
+    position: absolute; z-index: 30; top: 100%; inset-inline-start: 0;
+    min-width: 190px; max-height: 60vh; overflow-y: auto;
+    padding: 6px; border: 1px solid var(--border); border-radius: 10px;
+    background: var(--panel); box-shadow: 0 10px 30px rgba(0, 0, 0, 0.25);
+  }
+  .php-menu-list button {
+    display: flex; align-items: center; gap: 8px; width: 100%;
+    min-height: 40px; padding: 7px 10px; border-radius: 7px;
+    color: var(--surface-text); background: transparent;
+    font-size: 13px; text-align: start; white-space: nowrap;
+  }
+  .php-menu-list button:hover,
+  .php-menu-list button.active { background: var(--panel-2); color: var(--surface-text); }
+  .php-menu-list .empty { color: var(--muted); font-size: 12px; padding: 8px 10px; }
 
   main {
     max-width: 1320px; margin: 0 auto; padding: 22px 28px 40px;
@@ -386,6 +405,20 @@
   tbody tr:nth-child(even) { background: var(--row-even); }
   tbody tr:hover { background: var(--row-hover); }
   .pool { font-weight: 700; }
+  .version-tag {
+    display: inline-flex; align-items: center; margin-inline-start: 8px;
+    padding: 1px 7px; border-radius: 999px; vertical-align: middle;
+    border: 1px solid var(--accent); color: var(--accent);
+    background: var(--panel-2); font: 600 10px var(--font-mono);
+  }
+  .installations { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 16px; }
+  .installation {
+    background: var(--panel); border: 1px solid var(--border);
+    border-radius: var(--radius); padding: 10px 14px; min-width: 190px;
+  }
+  .installation b { display: block; font-size: 13px; }
+  .installation span { color: var(--muted); font-size: 11px; }
+  .cfg-file { color: var(--muted); font: 11px var(--font-mono); margin-bottom: 10px; word-break: break-all; }
   .listen-icon { display: inline-flex; align-items: center; justify-content: center; width: 14px; height: 14px; margin-inline-end: 6px; vertical-align: -2px; }
   .listen-icon svg { width: 14px; height: 14px; display: block; }
   .listen-icon.unix { color: var(--magenta-mid); }
@@ -402,6 +435,15 @@
   .type.ondemand { color: var(--blue); border-color: rgba(122, 134, 184, 0.45); background: rgba(122, 134, 184, 0.1); }
   .type.unknown { color: var(--muted); }
   .ok { color: var(--ok); } .warn { color: var(--warn); } .bad { color: var(--bad); }
+  /* Solid red flame, shown only when the memory value is red. */
+  .flame { display: inline-flex; align-items: center; justify-content: center; flex: 0 0 auto; vertical-align: -2px; color: var(--bad); }
+  .flame svg { width: 14px; height: 14px; display: block; }
+  .flame.small svg { width: 12px; height: 12px; }
+  .flame[hidden] { display: none; }
+  /* Memory cell: flame and value share one vertically centred flex line. */
+  .mem-value { display: inline-flex; align-items: center; gap: 7px; vertical-align: middle; }
+  .card .v .mem-value { gap: 9px; }
+  .card .v .flame svg { width: 18px; height: 18px; }
   details.workers { margin-top: 4px; }
   details.workers summary { cursor: pointer; color: var(--muted); font-size: 12px; padding-block: 6px; }
   details.workers summary:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
@@ -419,6 +461,7 @@
   .graph { background: var(--panel); border: 1px solid var(--border); border-radius: var(--radius); padding: 14px 16px; }
   .graph .head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
   .graph .title { color: var(--muted); font-size: 12px; text-transform: uppercase; letter-spacing: .08em; }
+  .graph .title .flame { margin-inline-start: 6px; }
   .graph .now { font-size: 22px; font-weight: 700; font-variant-numeric: tabular-nums; }
   .graph.live .now::after {
     content: "";
@@ -436,6 +479,9 @@
   .graph .axis-line b { color: var(--surface-text); font-weight: 600; }
   .graph .legend { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 6px; font-size: 11px; color: var(--muted); }
   .graph .legend i { display: inline-block; width: 14px; height: 0; border-top: 2px dashed currentColor; vertical-align: middle; margin-inline-end: 4px; }
+  .graph .legend i.solid { border-top-style: solid; }
+  .graph .legend .curve { color: var(--surface-text); font-weight: 600; }
+  .graph .legend .samples { opacity: .8; }
   .graph .plot { display: flex; gap: 6px; align-items: stretch; margin-top: 8px; padding-bottom: 20px; }
   .graph .y-ticks {
     flex: 0 0 46px; height: 116px; padding-block: 8px;
@@ -580,11 +626,14 @@
       overflow-x: visible;
     }
     header.menu-open nav {
-      display: grid;
-      grid-template-columns: repeat(2, minmax(0, 1fr));
+      display: flex;
+      flex-direction: column;
+      align-items: stretch;
       gap: 4px;
     }
-    nav button { padding: 8px 10px; white-space: normal; text-align: center; }
+    nav button { padding: 8px 10px; white-space: normal; text-align: start; }
+    header.menu-open .php-menu, header.menu-open .php-menu > button { width: 100%; }
+    header.menu-open .php-menu > button { justify-content: flex-start; }
   }
   @media (max-width: 480px) {
     .footer-tools { width: 100%; }
@@ -614,11 +663,14 @@
     <span class="burger" aria-hidden="true"><i></i><i></i><i></i></span>
   </button>
   <nav id="tabs" role="tablist" aria-label="fpm-monitor">
-    <button id="tab-monitoring" type="button" role="tab" aria-selected="true" aria-controls="panel-monitoring" aria-keyshortcuts="1" data-tab="monitoring" class="active" tabindex="0"><span data-i18n="tab_monitoring">Monitoring</span><kbd aria-hidden="true">1</kbd></button>
-    <button id="tab-graphs" type="button" role="tab" aria-selected="false" aria-controls="panel-graphs" aria-keyshortcuts="2" data-tab="graphs" tabindex="-1"><span data-i18n="tab_graphs">Graphs</span><kbd aria-hidden="true">2</kbd></button>
-    <button id="tab-logs" type="button" role="tab" aria-selected="false" aria-controls="panel-logs" aria-keyshortcuts="3" data-tab="logs" tabindex="-1"><span data-i18n="tab_logs">Logs</span><kbd aria-hidden="true">3</kbd></button>
-    <button id="tab-configs" type="button" role="tab" aria-selected="false" aria-controls="panel-configs" aria-keyshortcuts="4" data-tab="configs" tabindex="-1"><span data-i18n="tab_configs">Configurations</span><kbd aria-hidden="true">4</kbd></button>
-    <button id="tab-info" type="button" role="tab" aria-selected="false" aria-controls="panel-info" aria-keyshortcuts="5" data-tab="info" tabindex="-1">info<kbd aria-hidden="true">5</kbd></button>
+    <button id="tab-monitoring" type="button" role="tab" aria-selected="true" aria-controls="panel-monitoring" aria-keyshortcuts="1" data-tab="monitoring" class="active" tabindex="0"><span data-i18n="tab_monitoring">Monitoring</span></button>
+    <button id="tab-graphs" type="button" role="tab" aria-selected="false" aria-controls="panel-graphs" aria-keyshortcuts="2" data-tab="graphs" tabindex="-1"><span data-i18n="tab_graphs">Graphs</span></button>
+    <button id="tab-logs" type="button" role="tab" aria-selected="false" aria-controls="panel-logs" aria-keyshortcuts="3" data-tab="logs" tabindex="-1"><span data-i18n="tab_logs">Logs</span></button>
+    <button id="tab-configs" type="button" role="tab" aria-selected="false" aria-controls="panel-configs" aria-keyshortcuts="4" data-tab="configs" tabindex="-1"><span data-i18n="tab_configs">Configurations</span></button>
+    <div class="php-menu" id="phpMenu">
+      <button id="phpMenuToggle" type="button" aria-haspopup="true" aria-expanded="false" aria-controls="phpMenuList">PHP info</button>
+      <div id="phpMenuList" class="php-menu-list" role="menu" hidden></div>
+    </div>
   </nav>
 </header>
 
@@ -676,6 +728,7 @@
   </section>
 
   <section id="panel-configs" role="tabpanel" aria-labelledby="tab-configs" data-panel="configs" tabindex="0" hidden>
+    <div class="installations" id="cfgInstallations"></div>
     <div class="subtabs" id="cfgPools" role="group" aria-label="Pools"></div>
     <div class="panel">
       <h2 id="cfgTitle" data-i18n="global_directives">Global directives</h2>
@@ -683,9 +736,10 @@
     </div>
   </section>
 
-  <section id="panel-info" role="tabpanel" aria-labelledby="tab-info" data-panel="info" tabindex="0" hidden>
+  <section id="panel-infophp" role="tabpanel" aria-labelledby="phpMenuToggle" data-panel="infophp" tabindex="0" hidden>
+    <div class="subtabs" id="phpPools" role="group" aria-label="Pools"></div>
     <div class="panel">
-      <iframe id="phpInfoFrame" class="php-frame" src="/api/phpinfo" title="phpinfo()"></iframe>
+      <iframe id="phpInfoFrame" class="php-frame" src="about:blank" title="phpinfo()"></iframe>
     </div>
   </section>
 </main>
@@ -794,7 +848,7 @@
   const ui = {
     data: null, tab: "monitoring", graph: 0, log: 0, logType: 0,
     logFilters: ["notice", "warning", "error", "other"], filterOpen: false,
-    cfg: 0, timer: null,
+    cfg: 0, php: 0, phpFramePool: null, timer: null,
     openPools: new Set(),
     locales: [],
     lang: "en",
@@ -1059,7 +1113,7 @@
   // replacing the nodes is what makes the dashboard flash once per second.
   function syncCards(box, items) {
     while (box.children.length > items.length) box.lastElementChild.remove();
-    items.forEach(([label, value, hint], index) => {
+    items.forEach(([label, value, hint, levels], index) => {
       let card = box.children[index];
       if (!card || card.children.length !== 3) {
         card = el("div", "card");
@@ -1070,9 +1124,37 @@
         else box.appendChild(card);
       }
       setText(card.children[0], label);
-      setText(card.children[1], value);
+      if (Array.isArray(levels)) updateCardValue(card.children[1], value, levels);
+      else setText(card.children[1], value);
       setText(card.children[2], hint);
     });
+  }
+
+  // 80% -> orange, 90% -> orange-red, 100% and above -> red.
+  function flameColor(ratio) {
+    const p = Math.min(1, Math.max(0, (ratio - 0.8) / 0.2));
+    return "hsl(" + Math.round(38 * (1 - p)) + " 92% " + Math.round(50 - 8 * p) + "%)";
+  }
+
+  function updateCardValue(node, value, levels) {
+    const top = levels.reduce((a, b) => (!a || b.ratio > a.ratio ? b : a), null);
+    const reason = levels
+      .map((item) => item.label + " (" + Math.round(item.ratio * 100) + "%)")
+      .join(" · ");
+    const signature = [ui.lang, value, reason].join("\u0000");
+    if (node.dataset.alertSignature === signature) return;
+    node.dataset.alertSignature = signature;
+    node.textContent = "";
+    if (!top) {
+      setText(node, value);
+      return;
+    }
+    const wrapper = el("span", "mem-value");
+    const icon = flame(reason, false);
+    icon.style.color = flameColor(top.ratio);
+    wrapper.appendChild(icon);
+    wrapper.appendChild(document.createTextNode(value));
+    node.appendChild(wrapper);
   }
 
   function renderCards(pools) {
@@ -1080,6 +1162,20 @@
     const total = (key) => pools.reduce((acc, pool) => acc + (pool[key] || 0), 0);
     const memory = pools.reduce((acc, pool) => acc + (pool.memory_kb || 0), 0);
     const backlog = pools.reduce((acc, pool) => acc + (pool.backlog || 0), 0);
+    const levels = [];
+    if (data.machine_available_kb > 0) {
+      levels.push({
+        ratio: memory / data.machine_available_kb,
+        label: "RAM " + t("max") + " " + fmtMem(data.machine_available_kb)
+      });
+    }
+    if (data.php_memory_kb > 0) {
+      levels.push({
+        ratio: memory / data.php_memory_kb,
+        label: t("mem") + " " + t("max") + " " + fmtMem(data.php_memory_kb)
+      });
+    }
+    const alerts = levels.filter((item) => item.ratio >= 0.8);
     syncCards($("cards"), [
       [t("requests"), requestRate(data), t("total_requests") + " " + (data.total_requests || 0)],
       [t("pools"), pools.length, t("configured_detected")],
@@ -1087,7 +1183,7 @@
       [t("running"), total("running"), t("state_r")],
       [t("idle"), total("idle"), t("state_s")],
       [t("backlog"), backlog, t("pending_connections")],
-      [t("mem"), fmtMem(memory), t("sum_rss")]
+      [t("mem"), fmtMem(memory), t("sum_rss"), alerts]
     ]);
   }
 
@@ -1101,6 +1197,40 @@
   // Small listen-type icons: plug (Unix socket) or globe (TCP).
   const ICON_UNIX = '<svg viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M5.5 1.5v3M10.5 1.5v3M3.5 4.5h9v2a4.5 4.5 0 0 1-9 0v-2ZM8 11v3.5" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg>';
   const ICON_TCP = '<svg viewBox="0 0 16 16" aria-hidden="true" focusable="false"><circle cx="8" cy="8" r="6.2" fill="none" stroke="currentColor" stroke-width="1.3"/><path d="M1.8 8h12.4M8 1.8c1.8 1.8 2.7 3.9 2.7 6.2S9.8 12.4 8 14.2C6.2 12.4 5.3 10.3 5.3 8S6.2 3.6 8 1.8Z" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+  // Solid red flame: the icon uses the same red as an over-limit memory value.
+  const ICON_FLAME = '<svg viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path fill="currentColor" d="M8.9 1.2c.3 2.1-.9 3.2-2 4.2C5.5 6.6 4.2 8 4.2 10.2a5.8 5.8 0 0 0 11.6 0c0-2.6-1.4-4.6-3-6 .2 1.7-.6 2.5-1.5 2.9.5-2.2-.2-4.5-2.4-5.9Z"/></svg>';
+
+  function flame(reason, small) {
+    const node = el("span", "flame" + (small ? " small" : ""));
+    node.innerHTML = ICON_FLAME;
+    node.title = reason;
+    node.setAttribute("role", "img");
+    node.setAttribute("aria-label", reason);
+    return node;
+  }
+
+  // Without a configured memory_limit, the highest observed RSS is used as the
+  // reference maximum so the red zone still means something.
+  function memoryPeak(name) {
+    const history = (ui.data && ui.data.history) || [];
+    let peak = 0;
+    history.forEach((sample) => {
+      (sample.pools || []).forEach((point) => {
+        if (point.name === name && point.memory_kb > peak) peak = point.memory_kb;
+      });
+    });
+    return peak || null;
+  }
+
+  function memoryLimit(pool) {
+    return pool.memory_limit_kb || memoryPeak(pool.name);
+  }
+
+  function memoryAlert(pool) {
+    const limit = memoryLimit(pool);
+    if (!limit || limit <= 0 || pool.memory_kb < limit) return null;
+    return t("mem") + " " + t("max") + " " + fmtMem(limit);
+  }
 
   function listenKind(value) {
     if (!value) return null;
@@ -1128,7 +1258,7 @@
 
   function updatePoolNameCell(td, pool) {
     const kind = listenKind(pool.listen);
-    const signature = [ui.lang, kind, pool.name, pool.listen].join("\u0000");
+    const signature = [ui.lang, kind, pool.name, pool.listen, pool.version || ""].join("\u0000");
     if (td.dataset.signature === signature) return;
     td.dataset.signature = signature;
     td.className = "pool";
@@ -1136,6 +1266,11 @@
     const icon = listenIcon(pool);
     if (icon) td.appendChild(icon);
     td.appendChild(document.createTextNode(pool.name));
+    if (pool.version) {
+      const tag = el("span", "version-tag", pool.version);
+      tag.title = "PHP-FPM " + pool.version;
+      td.appendChild(tag);
+    }
   }
 
   function updateTypeCell(td, pool) {
@@ -1194,6 +1329,22 @@
     });
   }
 
+  // The flame sits immediately before the memory value, in the same cell.
+  function updateMemoryCell(td, pool, cls, value) {
+    const alert = cls === "bad" ? memoryAlert(pool) : null;
+    const signature = [ui.lang, cls, value, alert || ""].join("\u0000");
+    if (td.dataset.memSignature !== signature) {
+      td.dataset.memSignature = signature;
+      td.textContent = "";
+      const wrapper = el("span", "mem-value");
+      if (alert) wrapper.appendChild(flame(alert, true));
+      wrapper.appendChild(document.createTextNode(value));
+      td.appendChild(wrapper);
+    }
+    const wanted = cls || "";
+    if (td.className !== wanted) td.className = wanted;
+  }
+
   // Keep the existing rows and cells: rebuilding them on every poll replayed
   // the row-in animation and made the monitoring table flash once per second.
   function renderPools() {
@@ -1225,7 +1376,7 @@
         ["", poolRequestRate(pool)],
         ["", opt(pool.max_children)],
         ["", opt(pool.max_requests)],
-        ["", fmtMem(pool.memory_kb)]
+        [ratioClass(pool.memory_kb, memoryLimit(pool)), fmtMem(pool.memory_kb)]
       ];
       while (row.children.length < cells.length) row.appendChild(el("td"));
       while (row.children.length > cells.length) row.lastElementChild.remove();
@@ -1237,6 +1388,10 @@
         }
         if (index === 1) {
           updateTypeCell(td, pool);
+          return;
+        }
+        if (index === 9) {
+          updateMemoryCell(td, pool, cls, value);
           return;
         }
         setText(td, value);
@@ -1268,10 +1423,11 @@
 
   const METRICS = [
     { key: "requests", label: "requests", color: "--ok" },
-    { key: "running", label: "g_running", color: "--blue", threshold: "max_children", tcolor: "--magenta-mid", tlabel: "max_child" },
-    { key: "workers", label: "g_workers", color: "--blue-mid", threshold: "max_children", tcolor: "--magenta-mid", tlabel: "max_child" },
+    { key: "running", label: "g_running", color: "--blue", threshold: "max_children", tcolor: "--bad", tlabel: "max_child", danger: true },
+    { key: "workers", label: "g_workers", color: "--blue-mid", threshold: "max_children", tcolor: "--bad", tlabel: "max_child", danger: true },
     { key: "idle", label: "g_idle", color: "--magenta-mid", threshold: "min_spare", tcolor: "--magenta", tlabel: "min_spare" },
-    { key: "backlog", label: "g_backlog", color: "--magenta", threshold: "backlog_max", tcolor: "--blue", tlabel: "max_backlog" }
+    { key: "backlog", label: "g_backlog", color: "--magenta", threshold: "backlog_max", tcolor: "--blue", tlabel: "max_backlog" },
+    { key: "memory_kb", label: "mem", color: "--warn", threshold: "memory_limit_kb", tcolor: "--bad", tlabel: "max", danger: true, flame: true }
   ];
 
   function niceMax(value) {
@@ -1368,16 +1524,28 @@
 
     thresholds.forEach((item) => {
       if (item.value === null || item.value === undefined) return;
+      const limitY = y(item.value);
+      // Above a maximum threshold is the red zone: a light band plus a
+      // red dotted line mark where the pool is considered at its limit.
+      if (item.danger && limitY > pad) {
+        const zone = document.createElementNS(NS, "rect");
+        zone.setAttribute("x", pad);
+        zone.setAttribute("y", pad);
+        zone.setAttribute("width", W - 2 * pad);
+        zone.setAttribute("height", limitY - pad);
+        zone.setAttribute("fill", cssVar("--bad-bg"));
+        svg.insertBefore(zone, svg.firstChild);
+      }
       const line = document.createElementNS(NS, "line");
       line.setAttribute("x1", pad);
       line.setAttribute("x2", W - pad);
-      line.setAttribute("y1", y(item.value));
-      line.setAttribute("y2", y(item.value));
+      line.setAttribute("y1", limitY);
+      line.setAttribute("y2", limitY);
       line.setAttribute("stroke", item.color);
-      line.setAttribute("stroke-width", "1.5");
+      line.setAttribute("stroke-width", item.danger ? "1.8" : "1.5");
       line.setAttribute("vector-effect", "non-scaling-stroke");
-      line.setAttribute("stroke-dasharray", "5 4");
-      line.setAttribute("opacity", "0.8");
+      line.setAttribute("stroke-dasharray", item.danger ? "4 3" : "5 4");
+      line.setAttribute("opacity", item.danger ? "0.95" : "0.8");
       svg.appendChild(line);
     });
     area.appendChild(svg);
@@ -1424,19 +1592,32 @@
     }).filter(Boolean);
     const values = points.map((point) => point.value);
     const times = points.map((point) => point.time);
-    const current = isRate ? fmtRate((pool.requests || 0) / seconds) : opt(pool[metric.key]);
+    const current = isRate
+      ? fmtRate((pool.requests || 0) / seconds)
+      : metric.key === "memory_kb" ? fmtMem(pool.memory_kb) : opt(pool[metric.key]);
     const thresholds = [];
     if (metric.key === "idle") {
-      thresholds.push({ value: pool.min_spare, color: cssVar("--magenta-mid"), label: t("min_spare") });
-      thresholds.push({ value: pool.max_spare, color: cssVar("--blue-mid"), label: t("max_spare") });
+      thresholds.push({ value: pool.min_spare, color: cssVar("--magenta-mid"), label: t("min_spare"), display: opt(pool.min_spare) });
+      thresholds.push({ value: pool.max_spare, color: cssVar("--blue-mid"), label: t("max_spare"), display: opt(pool.max_spare) });
     } else if (metric.threshold) {
-      thresholds.push({ value: pool[metric.threshold], color: cssVar(metric.tcolor), label: t(metric.tlabel) });
+      const limit = metric.key === "memory_kb" ? memoryLimit(pool) : pool[metric.threshold];
+      thresholds.push({
+        value: limit,
+        color: cssVar(metric.tcolor),
+        label: t(metric.tlabel),
+        display: metric.key === "memory_kb" ? fmtMem(limit) : opt(limit),
+        danger: !!metric.danger
+      });
     }
+    const atLimit = !!metric.flame && thresholds.some((item) =>
+      item.danger && item.value > 0 && pool[metric.key] >= item.value);
 
     const title = t(metric.label);
     const card = el("div", "graph live");
     const head = el("div", "head");
-    head.appendChild(el("span", "title", title));
+    const titleNode = el("span", "title", title);
+    if (atLimit) titleNode.appendChild(flame(pool.name + ": " + title + " " + t("max"), true));
+    head.appendChild(titleNode);
     head.appendChild(el("span", "now", current));
     card.appendChild(head);
     card.appendChild(spark(
@@ -1463,14 +1644,21 @@
     card.appendChild(stats);
 
     const legend = el("div", "legend");
-    legend.appendChild(el("span", "", t("last_measurements", history.length)));
+    // The solid line is the measured curve; dashed entries are limit lines.
+    const curve = el("span", "curve");
+    const curveLine = el("i", "solid");
+    curveLine.style.color = cssVar(metric.color);
+    curve.appendChild(curveLine);
+    curve.appendChild(document.createTextNode(title));
+    legend.appendChild(curve);
+    legend.appendChild(el("span", "samples", t("last_measurements", history.length)));
     thresholds.forEach((item) => {
       if (item.value === null || item.value === undefined) return;
-      const entry = el("span", "");
+      const entry = el("span", "limit");
       const dash = el("i");
       dash.style.color = item.color;
       entry.appendChild(dash);
-      entry.appendChild(document.createTextNode(item.label + " " + item.value));
+      entry.appendChild(document.createTextNode(item.label + " " + item.display));
       legend.appendChild(entry);
     });
     card.appendChild(legend);
@@ -1777,10 +1965,29 @@
 
   // ---------- Configurations ----------
 
+  function poolLabel(pool) {
+    return pool.name + (pool.version ? " (" + pool.version + ")" : "");
+  }
+
+  function renderInstallations(items) {
+    const box = $("cfgInstallations");
+    const signature = (items || []).map((i) => [i.label, i.configs.join(), i.pools.join()].join("|")).join("\u0000");
+    if (box.dataset.signature === signature) return;
+    box.dataset.signature = signature;
+    box.textContent = "";
+    (items || []).forEach((item) => {
+      const card = el("div", "installation");
+      card.appendChild(el("b", "", item.label));
+      card.appendChild(el("span", "", (item.pools || []).join(", ") || (item.configs || [])[0] || "-"));
+      box.appendChild(card);
+    });
+  }
+
   function renderConfigs() {
     const config = (ui.data && ui.data.config) || { globals: [], pools: [] };
     const pools = config.pools || [];
-    const names = [t("global_directives")].concat(pools.map((pool) => pool.name));
+    renderInstallations(config.installations);
+    const names = [t("global_directives")].concat(pools.map(poolLabel));
     if (ui.cfg >= names.length) ui.cfg = 0;
     subtabs($("cfgPools"), names, ui.cfg, (i) => { ui.cfg = i; renderConfigs(); });
 
@@ -1792,7 +1999,9 @@
       directives = config.globals || [];
     } else {
       const pool = pools[ui.cfg - 1];
-      $("cfgTitle").textContent = t("pool") + " " + pool.name;
+      $("cfgTitle").textContent =
+        t("pool") + " " + pool.name + (pool.version ? " · PHP-FPM " + pool.version : "");
+      if (pool.config_file) body.appendChild(el("div", "cfg-file", pool.config_file));
       directives = pool.directives || [];
     }
 
@@ -1813,9 +2022,64 @@
     body.appendChild(table);
   }
 
+  // ---------- infophp (one submenu entry per pool) ----------
+
+  function closePhpMenu() {
+    $("phpMenuList").hidden = true;
+    $("phpMenuToggle").setAttribute("aria-expanded", "false");
+    $("phpMenu").classList.remove("active");
+  }
+
+  function selectPhpPool(index, refresh) {
+    ui.php = index;
+    if (refresh) ui.phpFramePool = null;
+    renderPhpPools();
+  }
+
+  function renderPhpPools() {
+    const pools = (ui.data && ui.data.pools) || [];
+    if (ui.php >= pools.length) ui.php = 0;
+    const names = pools.map(poolLabel);
+    const list = $("phpMenuList");
+    const signature = ui.lang + ":" + ui.php + ":" + names.join("\u0000");
+    if (list.dataset.signature !== signature) {
+      list.dataset.signature = signature;
+      list.textContent = "";
+      if (!names.length) list.appendChild(el("div", "empty", t("no_pool")));
+      names.forEach((name, i) => {
+        const button = el("button", i === ui.php ? "active" : "", name);
+        button.type = "button";
+        button.setAttribute("role", "menuitem");
+        button.setAttribute("aria-current", i === ui.php ? "true" : "false");
+        button.addEventListener("click", () => {
+          selectPhpPool(i, true);
+          setTab("infophp");
+          closePhpMenu();
+        });
+        list.appendChild(button);
+      });
+    }
+
+    subtabs($("phpPools"), names, ui.php, (i) => selectPhpPool(i, true));
+    const pool = pools[ui.php];
+    const frame = $("phpInfoFrame");
+    if (!pool) {
+      if (ui.phpFramePool !== null) {
+        frame.src = "about:blank";
+        ui.phpFramePool = null;
+      }
+      return;
+    }
+    if (ui.phpFramePool !== pool.name) {
+      // The document is rendered by the selected pool itself.
+      frame.src = "/api/phpinfo?pool=" + encodeURIComponent(pool.name);
+      ui.phpFramePool = pool.name;
+    }
+  }
+
   // ---------- Tabs & polling ----------
 
-  const PANELS = ["monitoring", "graphs", "logs", "configs", "info"];
+  const PANELS = ["monitoring", "graphs", "logs", "configs", "infophp"];
   const headerBar = document.querySelector("header");
   const menuToggle = $("menuToggle");
   const mobileMenu = window.matchMedia("(max-width: 600px)");
@@ -1838,7 +2102,7 @@
     if (updateHash !== false && window.location.hash !== "#" + tab) {
       window.history.replaceState(null, "", "#" + tab);
     }
-    document.querySelectorAll("#tabs button").forEach((button) => {
+    document.querySelectorAll("#tabs button[data-tab]").forEach((button) => {
       const active = button.dataset.tab === tab;
       button.classList.toggle("active", active);
       button.setAttribute("aria-selected", String(active));
@@ -1866,6 +2130,8 @@
       const total = 1 + ((ui.data && ui.data.config && ui.data.config.pools) || []).length;
       ui.cfg = (ui.cfg + dir + total) % total;
       renderConfigs();
+    } else if (ui.tab === "infophp" && pools.length) {
+      selectPhpPool((ui.php + dir + pools.length) % pools.length, true);
     }
   }
 
@@ -1890,6 +2156,7 @@
     renderGraphs();
     renderLogs();
     renderConfigs();
+    renderPhpPools();
 
     const masters = (data.masters || []).join(", ") || "-";
     setText($("footerMeta"),
@@ -1914,8 +2181,22 @@
     ui.timer = setTimeout(poll, delay);
   }
 
-  document.querySelectorAll("#tabs button").forEach((button) => {
+  document.querySelectorAll("#tabs button[data-tab]").forEach((button) => {
     button.addEventListener("click", () => setTab(button.dataset.tab));
+  });
+
+  $("phpMenuToggle").addEventListener("click", () => {
+    const open = $("phpMenuList").hidden;
+    if (open) {
+      renderPhpPools();
+      $("phpMenuList").hidden = false;
+      $("phpMenuToggle").setAttribute("aria-expanded", "true");
+      $("phpMenu").classList.add("active");
+      const first = $("phpMenuList").querySelector("button");
+      if (first) first.focus({ preventScroll: true });
+    } else {
+      closePhpMenu();
+    }
   });
 
   menuToggle.addEventListener("click", () => {
@@ -1929,6 +2210,7 @@
 
   document.addEventListener("click", (event) => {
     if (!headerBar.contains(event.target)) closeMenu(false);
+    if (!event.target.closest || !event.target.closest("#phpMenu")) closePhpMenu();
     if (event.target.closest && event.target.closest(".multiselect")) return;
     document.querySelectorAll(".multi-menu").forEach((menu) => { menu.hidden = true; });
     document.querySelectorAll(".multi-toggle").forEach((toggle) => {
@@ -1938,7 +2220,10 @@
   });
 
   document.addEventListener("keydown", (event) => {
-    if (event.key === "Escape") closeMenu(true);
+    if (event.key === "Escape") {
+      closeMenu(true);
+      closePhpMenu();
+    }
   });
 
   mobileMenu.addEventListener("change", () => closeMenu(false));
@@ -1968,7 +2253,7 @@
     if (target && target.closest && target.closest("pre")) return;
 
     if (target && target.closest && target.closest("#tabs")) {
-      const buttons = Array.from(document.querySelectorAll("#tabs button"));
+      const buttons = Array.from(document.querySelectorAll("#tabs button[data-tab]"));
       const index = buttons.indexOf(document.activeElement);
       const step = document.documentElement.dir === "rtl" ? -1 : 1;
       let next = null;
@@ -1984,7 +2269,7 @@
       return;
     }
 
-    if (event.key >= "1" && event.key <= "5") {
+    if (event.key >= "1" && event.key <= "4") {
       setTab(PANELS[Number(event.key) - 1]);
     } else if (event.key === "ArrowRight") {
       cycleSub(1);

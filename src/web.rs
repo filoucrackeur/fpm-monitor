@@ -73,6 +73,8 @@ pub struct WorkerView {
 #[derive(Clone)]
 pub struct PoolView {
     pub name: String,
+    /// PHP-FPM version running this pool, when identifiable.
+    pub version: Option<String>,
     pub pm: Option<String>,
     /// Value of the `listen` directive (Unix socket or TCP address).
     pub listen: Option<String>,
@@ -86,6 +88,8 @@ pub struct PoolView {
     pub min_spare: Option<u32>,
     pub max_spare: Option<u32>,
     pub memory_kb: i64,
+    /// Effective PHP `memory_limit` for this pool, in bytes.
+    pub memory_limit: Option<u64>,
     pub worker_list: Vec<WorkerView>,
     /// Requests completed since the previous sample (access log).
     pub requests: u32,
@@ -105,13 +109,24 @@ pub struct LogView {
 #[derive(Clone)]
 pub struct PoolConfigView {
     pub name: String,
+    pub version: Option<String>,
+    pub config_file: Option<String>,
     pub directives: Vec<(String, String)>,
+}
+
+#[derive(Clone)]
+pub struct InstallationView {
+    pub label: String,
+    pub version: Option<String>,
+    pub configs: Vec<String>,
+    pub pools: Vec<String>,
 }
 
 #[derive(Clone, Default)]
 pub struct ConfigView {
     pub globals: Vec<(String, String)>,
     pub pools: Vec<PoolConfigView>,
+    pub installations: Vec<InstallationView>,
 }
 
 #[derive(Clone)]
@@ -122,6 +137,7 @@ pub struct HistPool {
     pub idle: usize,
     pub backlog: Option<u32>,
     pub requests: u32,
+    pub memory_kb: i64,
 }
 
 #[derive(Clone)]
@@ -138,12 +154,18 @@ pub struct State {
     pub requests: u32,
     pub total_requests: u64,
     pub masters: Vec<i32>,
+    /// Master details (config path, PHP version) for multi-version installs.
+    pub master_info: Vec<proc::MasterInfo>,
     pub pools: Vec<PoolView>,
     pub logs: Vec<LogView>,
     pub config: ConfigView,
     pub history: Vec<Sample>,
-    /// `php -i` is collected only at startup and on demand (refresh button).
-    pub phpinfo: Mutex<phpinfo::Info>,
+    /// RAM reported by the OS, used as a reference for the total memory card.
+    pub machine: Option<proc::MemInfo>,
+    /// PHP memory budget configured for the pools, in KB.
+    pub php_memory_kb: u64,
+    /// Per-pool `phpinfo()` documents, collected on demand (refresh button).
+    pub phpinfo: Mutex<HashMap<String, phpinfo::Info>>,
 }
 
 impl State {
@@ -158,11 +180,14 @@ impl State {
             requests,
             total_requests: requests as u64,
             masters: collected.masters,
+            master_info: collected.master_info,
             pools: collected.pools,
             logs: collected.logs,
             config: collected.config,
             history: Vec::new(),
-            phpinfo: Mutex::new(phpinfo::Info::default()),
+            machine: collected.machine,
+            php_memory_kb: collected.php_memory_kb,
+            phpinfo: Mutex::new(HashMap::new()),
         };
         state.record(now);
         state
@@ -182,6 +207,7 @@ impl State {
                 idle: p.idle,
                 backlog: p.backlog,
                 requests: p.requests,
+                memory_kb: p.memory_kb,
             })
             .collect();
         self.history.push(Sample { time: now, pools });
@@ -198,8 +224,11 @@ impl State {
         self.requests = requests;
         self.total_requests = self.total_requests.saturating_add(requests as u64);
         self.config = collected.config;
+        self.machine = collected.machine;
+        self.php_memory_kb = collected.php_memory_kb;
         if self.error.is_none() {
             self.masters = collected.masters;
+            self.master_info = collected.master_info;
             self.pools = collected.pools;
             self.logs = collected.logs;
         }
@@ -216,9 +245,25 @@ impl State {
             .iter()
             .map(|p| {
                 format!(
-                    "{{\"name\":\"{}\",\"directives\":{}}}",
+                    "{{\"name\":\"{}\",\"version\":{},\"config_file\":{},\"directives\":{}}}",
                     esc(&p.name),
+                    opt_str(p.version.as_deref()),
+                    opt_str(p.config_file.as_deref()),
                     pairs_json(&p.directives)
+                )
+            })
+            .collect();
+        let installations: Vec<String> = self
+            .config
+            .installations
+            .iter()
+            .map(|i| {
+                format!(
+                    "{{\"label\":\"{}\",\"version\":{},\"configs\":{},\"pools\":{}}}",
+                    esc(&i.label),
+                    opt_str(i.version.as_deref()),
+                    strings_json(&i.configs),
+                    strings_json(&i.pools)
                 )
             })
             .collect();
@@ -231,13 +276,14 @@ impl State {
                     .iter()
                     .map(|p| {
                         format!(
-                            "{{\"name\":\"{}\",\"workers\":{},\"running\":{},\"idle\":{},\"backlog\":{},\"requests\":{}}}",
+                            "{{\"name\":\"{}\",\"workers\":{},\"running\":{},\"idle\":{},\"backlog\":{},\"requests\":{},\"memory_kb\":{}}}",
                             esc(&p.name),
                             p.workers,
                             p.running,
                             p.idle,
                             opt_u32(p.backlog),
-                            p.requests
+                            p.requests,
+                            p.memory_kb
                         )
                     })
                     .collect();
@@ -245,11 +291,24 @@ impl State {
             })
             .collect();
         let masters: Vec<String> = self.masters.iter().map(|m| m.to_string()).collect();
+        let master_info: Vec<String> = self
+            .master_info
+            .iter()
+            .map(|m| {
+                format!(
+                    "{{\"pid\":{},\"config\":{},\"version\":{}}}",
+                    m.pid,
+                    opt_str(m.config.as_deref()),
+                    opt_str(m.version.as_deref())
+                )
+            })
+            .collect();
         format!(
             "{{\"mock\":{},\"interval\":{},\"updated\":{},\"error\":{},\
-             \"requests\":{},\"total_requests\":{},\"masters\":[{}],\
+             \"requests\":{},\"total_requests\":{},\"masters\":[{}],\"master_info\":[{}],\
+             \"machine_total_kb\":{},\"machine_available_kb\":{},\"php_memory_kb\":{},\
              \"pools\":[{}],\"logs\":[{}],\
-             \"config\":{{\"globals\":{},\"pools\":[{}]}},\"history\":[{}]}}",
+             \"config\":{{\"globals\":{},\"pools\":[{}],\"installations\":[{}]}},\"history\":[{}]}}",
             self.mock,
             self.interval,
             self.updated,
@@ -257,10 +316,15 @@ impl State {
             self.requests,
             self.total_requests,
             masters.join(","),
+            master_info.join(","),
+            self.machine.map(|m| m.total_kb).unwrap_or(0),
+            self.machine.map(|m| m.available_kb).unwrap_or(0),
+            self.php_memory_kb,
             pools.join(","),
             logs.join(","),
             pairs_json(&self.config.globals),
             pool_configs.join(","),
+            installations.join(","),
             history.join(",")
         )
     }
@@ -337,7 +401,6 @@ pub fn run(
     let mut tracker = AccessTracker::default();
     let initial = collect_with(&cfg, &allowed, mock, &mut tracker);
     let snapshot = State::new(initial, secs, mock);
-    *snapshot.phpinfo.lock().unwrap_or_else(|e| e.into_inner()) = phpinfo::collect(mock);
     let state = Arc::new(Mutex::new(snapshot));
     spawn_sampler(cfg, allowed, interval, mock, Arc::clone(&state), tracker);
     for stream in listener.incoming().flatten() {
@@ -433,9 +496,27 @@ struct Collected {
     error: Option<String>,
     requests: HashMap<String, u32>,
     masters: Vec<i32>,
+    master_info: Vec<proc::MasterInfo>,
     pools: Vec<PoolView>,
     logs: Vec<LogView>,
     config: ConfigView,
+    machine: Option<proc::MemInfo>,
+    php_memory_kb: u64,
+}
+
+/// PHP memory budget used as a reference for the total memory card: the global
+/// `memory_limit` when set, otherwise the sum of the pool-specific limits.
+fn php_memory_kb(cfg: &Config) -> u64 {
+    if let Some(global) = cfg.global_memory_limit {
+        if global > 0 {
+            return global / 1024;
+        }
+    }
+    cfg.pools
+        .values()
+        .filter_map(|p| p.memory_limit)
+        .sum::<u64>()
+        / 1024
 }
 
 #[cfg(test)]
@@ -469,14 +550,28 @@ fn collect_with(
                 (name.clone(), 2 + n as u32)
             })
             .collect();
-        let pools = pool_views(&rows, &requests);
+        let pools = pool_views(&rows, &requests, cfg);
         return Collected {
             error: None,
             requests,
-            masters: vec![4242],
+            masters: vec![4242, 4243],
+            master_info: vec![
+                proc::MasterInfo {
+                    pid: 4242,
+                    config: Some("/etc/php/8.2/fpm/php-fpm.conf".to_string()),
+                    version: Some("8.2".to_string()),
+                },
+                proc::MasterInfo {
+                    pid: 4243,
+                    config: Some("/etc/php/8.3/fpm/php-fpm.conf".to_string()),
+                    version: Some("8.3".to_string()),
+                },
+            ],
             pools,
             logs: logs::mock(&names).iter().map(LogView::from).collect(),
             config: config_view(cfg),
+            machine: proc::machine_memory(),
+            php_memory_kb: php_memory_kb(cfg),
         };
     }
 
@@ -487,14 +582,18 @@ fn collect_with(
                 error: Some(e.to_string()),
                 requests: HashMap::new(),
                 masters: Vec::new(),
+                master_info: Vec::new(),
                 pools: Vec::new(),
                 logs: Vec::new(),
                 config: config_view(cfg),
+                machine: proc::machine_memory(),
+                php_memory_kb: php_memory_kb(cfg),
             }
         }
     };
     let scan = access::filter_scan(scan, allowed);
     let masters = scan.masters.clone();
+    let master_info = scan.master_info.clone();
     let rows = data::build_rows(scan, cfg);
     let names: Vec<String> = rows.iter().map(|r| r.name.clone()).collect();
     let pool_logs = logs::collect(cfg, &names, 100);
@@ -507,14 +606,17 @@ fn collect_with(
             )
         })
         .collect();
-    let pools = pool_views(&rows, &requests);
+    let pools = pool_views(&rows, &requests, cfg);
     Collected {
         error: None,
         requests,
         masters,
+        master_info,
         pools,
         logs: pool_logs.iter().map(LogView::from).collect(),
         config: config_view(cfg),
+        machine: proc::machine_memory(),
+        php_memory_kb: php_memory_kb(cfg),
     }
 }
 
@@ -532,7 +634,11 @@ impl From<&logs::PoolLogs> for LogView {
     }
 }
 
-fn pool_views(rows: &[Row], requests: &HashMap<String, u32>) -> Vec<PoolView> {
+fn pool_views(
+    rows: &[Row],
+    requests: &HashMap<String, u32>,
+    cfg: &Config,
+) -> Vec<PoolView> {
     rows.iter()
         .map(|r| {
             let memory_kb = r
@@ -556,6 +662,11 @@ fn pool_views(rows: &[Row], requests: &HashMap<String, u32>) -> Vec<PoolView> {
                 .unwrap_or_default();
             PoolView {
                 name: r.name.clone(),
+                version: r
+                    .cfg
+                    .as_ref()
+                    .and_then(|c| c.version.clone())
+                    .or_else(|| r.scan.as_ref().and_then(|s| s.version.clone())),
                 pm: r.cfg.as_ref().and_then(|c| c.pm.clone()),
                 listen: r.cfg.as_ref().and_then(|c| c.listen.clone()),
                 workers: r.workers,
@@ -568,6 +679,11 @@ fn pool_views(rows: &[Row], requests: &HashMap<String, u32>) -> Vec<PoolView> {
                 min_spare: r.cfg.as_ref().and_then(|c| c.min_spare_servers),
                 max_spare: r.cfg.as_ref().and_then(|c| c.max_spare_servers),
                 memory_kb,
+                memory_limit: r
+                    .cfg
+                    .as_ref()
+                    .and_then(|c| c.memory_limit)
+                    .or(cfg.global_memory_limit),
                 worker_list,
                 requests: requests.get(&r.name).copied().unwrap_or(0),
             }
@@ -580,18 +696,69 @@ fn config_view(cfg: &Config) -> ConfigView {
         .pools
         .iter()
         .map(|(name, p)| PoolConfigView {
-            name: name.clone(),
+            name: if p.name.is_empty() { name.clone() } else { p.name.clone() },
+            version: p.version.clone(),
+            config_file: p.config_file.as_ref().map(|f| f.to_string_lossy().into_owned()),
             directives: p.raw.clone(),
         })
         .collect();
-    pools.sort_by(|a, b| a.name.cmp(&b.name));
+    pools.sort_by(|a, b| a.name.cmp(&b.name).then_with(|| a.version.cmp(&b.version)));
+    let installations = cfg
+        .installations()
+        .into_iter()
+        .map(|i| InstallationView {
+            label: i.label,
+            version: i.version,
+            configs: i
+                .configs
+                .iter()
+                .map(|p| p.to_string_lossy().into_owned())
+                .collect(),
+            pools: i.pools,
+        })
+        .collect();
     ConfigView {
         globals: cfg.globals.clone(),
         pools,
+        installations,
     }
 }
 
 /// Routes a request path. Query strings are ignored.
+fn percent_decode(value: &str) -> String {
+    let bytes = value.as_bytes();
+    let mut out = Vec::with_capacity(bytes.len());
+    let mut i = 0;
+    while i < bytes.len() {
+        match bytes[i] {
+            b'%' if i + 2 < bytes.len() => {
+                let hex = &value[i + 1..i + 3];
+                if let Ok(byte) = u8::from_str_radix(hex, 16) {
+                    out.push(byte);
+                    i += 3;
+                    continue;
+                }
+                out.push(bytes[i]);
+            }
+            b'+' => out.push(b' '),
+            byte => out.push(byte),
+        }
+        i += 1;
+    }
+    String::from_utf8_lossy(&out).into_owned()
+}
+
+fn query_value(query: &str, key: &str) -> Option<String> {
+    query.split('&').find_map(|part| {
+        let (name, value) = part.split_once('=').unwrap_or((part, ""));
+        if name == key {
+            Some(percent_decode(value))
+        } else {
+            None
+        }
+    })
+}
+
 pub fn route(state: &State, raw_path: &str) -> Response {
     let (path, query) = raw_path.split_once('?').unwrap_or((raw_path, ""));
     match path {
@@ -603,18 +770,50 @@ pub fn route(state: &State, raw_path: &str) -> Response {
         "/api/state" => Response::new(200, "application/json; charset=utf-8", state.to_json()),
         "/api/i18n" => Response::new(200, "application/json; charset=utf-8", i18n_json()),
         "/api/phpinfo" => {
-            if query.split('&').any(|part| part == "refresh=1") {
-                let fresh = phpinfo::collect(state.mock);
-                *state.phpinfo.lock().unwrap_or_else(|e| e.into_inner()) = fresh;
+            let Some(name) = query_value(query, "pool") else {
+                return Response::new(
+                    200,
+                    "text/plain; charset=utf-8",
+                    "Missing pool: use /api/phpinfo?pool=<name>\n",
+                );
+            };
+            let Some(pool) = state.pools.iter().find(|p| p.name == name) else {
+                return Response::new(
+                    200,
+                    "text/plain; charset=utf-8",
+                    format!("Unknown pool: {name}\n"),
+                );
+            };
+            let refresh = query.split('&').any(|part| part == "refresh=1");
+            let known = state
+                .phpinfo
+                .lock()
+                .unwrap_or_else(|e| e.into_inner())
+                .contains_key(&name);
+            if refresh || !known {
+                // The document comes from this pool's own FastCGI listener.
+                let fresh = phpinfo::collect_pool(&pool.name, pool.listen.as_deref(), state.mock);
+                state
+                    .phpinfo
+                    .lock()
+                    .unwrap_or_else(|e| e.into_inner())
+                    .insert(name.clone(), fresh);
             }
             let guard = state.phpinfo.lock().unwrap_or_else(|e| e.into_inner());
-            match &guard.error {
+            match guard.get(&name).and_then(|info| info.error.as_ref()) {
                 Some(error) => Response::new(
                     200,
                     "text/plain; charset=utf-8",
                     format!("Unable to read phpinfo(): {error}\n"),
                 ),
-                None => Response::new(200, "text/html; charset=utf-8", guard.html.clone()),
+                None => Response::new(
+                    200,
+                    "text/html; charset=utf-8",
+                    guard
+                        .get(&name)
+                        .map(|info| info.html.clone())
+                        .unwrap_or_default(),
+                ),
             }
         }
         "/favicon.ico" => Response::new(200, "image/x-icon", FAVICON),
@@ -864,10 +1063,11 @@ fn pool_json(p: &PoolView) -> String {
         })
         .collect();
     format!(
-        "{{\"name\":\"{}\",\"pm\":{},\"listen\":{},\"workers\":{},\"running\":{},\"idle\":{},\
+        "{{\"name\":\"{}\",\"version\":{},\"pm\":{},\"listen\":{},\"workers\":{},\"running\":{},\"idle\":{},\
          \"backlog\":{},\"backlog_max\":{},\"max_children\":{},\"max_requests\":{},\
-         \"min_spare\":{},\"max_spare\":{},\"memory_kb\":{},\"requests\":{},\"worker_list\":[{}]}}",
+         \"min_spare\":{},\"max_spare\":{},\"memory_kb\":{},\"memory_limit_kb\":{},\"requests\":{},\"worker_list\":[{}]}}",
         esc(&p.name),
+        opt_str(p.version.as_deref()),
         opt_str(p.pm.as_deref()),
         opt_str(p.listen.as_deref()),
         p.workers,
@@ -880,6 +1080,9 @@ fn pool_json(p: &PoolView) -> String {
         opt_u32(p.min_spare),
         opt_u32(p.max_spare),
         p.memory_kb,
+        p.memory_limit
+            .map(|bytes| (bytes / 1024).to_string())
+            .unwrap_or_else(|| "null".to_string()),
         p.requests,
         workers.join(",")
     )
@@ -908,7 +1111,6 @@ mod tests {
 
     fn mock_state() -> State {
         let state = State::new(collect(&data::mock_config(), true), 1, true);
-        *state.phpinfo.lock().unwrap_or_else(|e| e.into_inner()) = phpinfo::collect(true);
         state
     }
 
@@ -960,6 +1162,8 @@ mod tests {
         let version = format!("v{}", env!("CARGO_PKG_VERSION"));
         assert!(html.contains(&version), "footer version missing from page");
         assert!(!html.contains("__APP_VERSION__"));
+        assert!(html.contains(".graph .legend i.solid"));
+        assert!(html.contains("curveLine.style.color = cssVar(metric.color)"));
 
         let api = route(&state, "/api/state");
         assert_eq!(api.status, 200);
@@ -1001,6 +1205,22 @@ mod tests {
         assert!(json.contains("\"globals\""));
         assert!(json.contains("\"history\""));
         assert!(json.contains("\"error\":null"));
+        assert!(json.contains("\"php_memory_kb\":131072"));
+        assert!(json.contains("\"version\":\"8.2\""));
+        assert!(json.contains("\"installations\""));
+        assert!(json.contains("\"master_info\""));
+        assert!(json.contains("\"machine_total_kb\":"));
+        assert!(json.contains("\"machine_available_kb\":"));
+    }
+
+    #[test]
+    fn php_memory_uses_global_limit_then_pool_limits() {
+        let cfg = data::mock_config();
+        assert_eq!(php_memory_kb(&cfg), 128 * 1024);
+        let mut cfg = cfg;
+        cfg.global_memory_limit = None;
+        cfg.pools.get_mut("www").unwrap().memory_limit = Some(64 * 1024 * 1024);
+        assert_eq!(php_memory_kb(&cfg), 64 * 1024);
     }
 
     #[test]
@@ -1023,9 +1243,12 @@ mod tests {
             error: Some("boom".to_string()),
             requests: HashMap::new(),
             masters: Vec::new(),
+            master_info: Vec::new(),
             pools: Vec::new(),
             logs: Vec::new(),
             config: config_view(&cfg),
+            machine: None,
+            php_memory_kb: 0,
         });
         assert_eq!(state.error.as_deref(), Some("boom"));
         assert_eq!(state.history.len(), before);
@@ -1040,6 +1263,9 @@ mod tests {
         let names: Vec<&str> = view.pools.iter().map(|p| p.name.as_str()).collect();
         assert_eq!(names, vec!["api", "app", "www"]);
         assert!(!view.pools[0].directives.is_empty());
+        assert_eq!(view.installations.len(), 2);
+        assert_eq!(view.installations[0].version.as_deref(), Some("8.2"));
+        assert_eq!(view.installations[1].version.as_deref(), Some("8.3"));
     }
 
     #[test]
@@ -1053,6 +1279,19 @@ mod tests {
         assert!(response.contains("data-theme"));
         assert!(response.contains("details.workers"));
         assert!(response.contains("openPools"));
+        assert!(response.contains("id=\"phpMenuToggle\""));
+        assert!(response.contains("aria-controls=\"phpMenuList\">PHP info</button>"));
+        assert!(!response.contains("id=\"headerFlame\""));
+        assert!(response.contains("data-panel=\"infophp\""));
+        assert!(response.contains("data.machine_available_kb"));
+        assert!(response.contains("data.php_memory_kb"));
+        assert!(response.contains("function flameColor"));
+        assert!(!response.contains("id=\"tab-info\""));
+        assert!(!response.contains("<kbd"), "the shortcut badges were removed");
+        assert!(
+            !response.contains("grid-template-columns: repeat(2"),
+            "the compact menu must show one item per line"
+        );
     }
 
     #[test]
@@ -1096,16 +1335,26 @@ mod tests {
     }
 
     #[test]
-    fn route_serves_raw_phpinfo_html() {
+    fn route_serves_the_pool_phpinfo_html() {
         let state = mock_state();
-        let response = route(&state, "/api/phpinfo");
+        let response = route(&state, "/api/phpinfo?pool=www");
         assert_eq!(response.status, 200);
         assert_eq!(response.content_type, "text/html; charset=utf-8");
         let body = String::from_utf8(response.body).unwrap();
         assert!(body.starts_with("<!DOCTYPE html>"));
         assert!(body.contains("phpinfo()"));
+        assert!(body.contains("pool www"), "phpinfo must come from the pool");
         assert!(!body.contains("X-Powered-By"));
-        assert_eq!(route(&state, "/api/phpinfo?refresh=1").status, 200);
+        assert_eq!(route(&state, "/api/phpinfo?pool=www&refresh=1").status, 200);
+        assert_eq!(route(&state, "/api/phpinfo").status, 200);
+        assert_eq!(route(&state, "/api/phpinfo?pool=nope").status, 200);
+    }
+
+    #[test]
+    fn query_values_are_percent_decoded() {
+        assert_eq!(query_value("pool=www%20api&x=1", "pool").as_deref(), Some("www api"));
+        assert_eq!(query_value("pool=www+api", "pool").as_deref(), Some("www api"));
+        assert_eq!(query_value("x=1", "pool"), None);
     }
 
     #[test]

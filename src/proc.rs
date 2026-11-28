@@ -13,20 +13,137 @@ pub struct Worker {
 #[derive(Debug, Clone)]
 pub struct PoolScan {
     pub name: String,
+    /// PHP version of the master owning these workers, when identifiable.
+    pub version: Option<String>,
     pub workers: Vec<Worker>,
+}
+
+/// Details about a PHP-FPM master process (one per installed version).
+#[derive(Debug, Clone)]
+pub struct MasterInfo {
+    pub pid: i32,
+    /// Configuration path found in the process title (`master process (...)`).
+    pub config: Option<String>,
+    pub version: Option<String>,
 }
 
 pub struct ScanResult {
     pub pools: Vec<PoolScan>,
     pub masters: Vec<i32>,
+    pub master_info: Vec<MasterInfo>,
+}
+
+/// Reads the config path from a PHP-FPM process title.
+fn config_from_command(cmd: &str) -> Option<String> {
+    let start = cmd.find('(')?;
+    let end = start + 1 + cmd[start + 1..].find(')')?;
+    Some(cmd[start + 1..end].to_string())
+}
+
+/// Detects the PHP version from the master process title or its executable.
+fn version_for(cmd: &str, exe: Option<&str>) -> Option<String> {
+    config_from_command(cmd)
+        .as_deref()
+        .and_then(|p| crate::config::version_from_path(std::path::Path::new(p)))
+        .or_else(|| {
+            exe.and_then(|e| crate::config::version_from_path(std::path::Path::new(e)))
+        })
+}
+
+/// Physical memory reported by the operating system, in KB.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct MemInfo {
+    pub total_kb: u64,
+    pub available_kb: u64,
+}
+
+/// Available memory from `/proc/meminfo` (Linux).
+#[cfg(any(target_os = "linux", test))]
+fn parse_meminfo(text: &str) -> Option<MemInfo> {
+    let mut total = None;
+    let mut available = None;
+    let mut free = None;
+    for line in text.lines() {
+        let Some((key, rest)) = line.split_once(':') else {
+            continue;
+        };
+        let Some(kb) = rest.split_whitespace().next().and_then(|v| v.parse().ok()) else {
+            continue;
+        };
+        match key {
+            "MemTotal" => total = Some(kb),
+            "MemAvailable" => available = Some(kb),
+            "MemFree" => free = Some(kb),
+            _ => {}
+        }
+    }
+    Some(MemInfo {
+        total_kb: total?,
+        available_kb: available.or(free)?,
+    })
+}
+
+#[cfg(target_os = "linux")]
+pub fn machine_memory() -> Option<MemInfo> {
+    parse_meminfo(&fs::read_to_string("/proc/meminfo").ok()?)
+}
+
+/// Available memory on macOS: free + purgeable + speculative pages.
+#[cfg(target_os = "macos")]
+pub fn machine_memory() -> Option<MemInfo> {
+    use std::process::Command;
+
+    fn sysctl_u64(name: &str) -> Option<u64> {
+        let out = Command::new("sysctl").args(["-n", name]).output().ok()?;
+        if !out.status.success() {
+            return None;
+        }
+        String::from_utf8_lossy(&out.stdout).trim().parse().ok()
+    }
+
+    let total_bytes = sysctl_u64("hw.memsize")?;
+    let page_size = sysctl_u64("hw.pagesize").unwrap_or(4096);
+    let free = sysctl_u64("vm.page_free_count").unwrap_or(0);
+    let purgeable = sysctl_u64("vm.page_purgeable_count").unwrap_or(0);
+    let speculative = sysctl_u64("vm.page_speculative_count").unwrap_or(0);
+    Some(MemInfo {
+        total_kb: total_bytes / 1024,
+        available_kb: (free + purgeable + speculative) * page_size / 1024,
+    })
+}
+
+/// No OS memory figure available: the PHP limit remains usable as a reference.
+#[cfg(not(any(target_os = "linux", target_os = "macos")))]
+pub fn machine_memory() -> Option<MemInfo> {
+    None
+}
+
+#[cfg(test)]
+mod mem_tests {
+    use super::*;
+
+    #[test]
+    fn parses_meminfo() {
+        let info = parse_meminfo(
+            "MemTotal:       16384000 kB\nMemFree:          500000 kB\nMemAvailable:    4000000 kB\n",
+        )
+        .unwrap();
+        assert_eq!(info.total_kb, 16_384_000);
+        assert_eq!(info.available_kb, 4_000_000);
+    }
+
+    #[test]
+    fn falls_back_to_free_memory() {
+        let info = parse_meminfo("MemTotal: 1000 kB\nMemFree: 200 kB\n").unwrap();
+        assert_eq!(info.available_kb, 200);
+    }
 }
 
 /// Scans /proc for PHP-FPM processes.
 /// The master is excluded from the worker count but recorded.
 #[cfg(target_os = "linux")]
 pub fn scan() -> io::Result<ScanResult> {
-    let mut pools: Vec<PoolScan> = Vec::new();
-    let mut masters: Vec<i32> = Vec::new();
+    let mut found: Vec<(i32, String, Option<i32>)> = Vec::new();
 
     for e in fs::read_dir("/proc")? {
         let e = e?;
@@ -37,33 +154,60 @@ pub fn scan() -> io::Result<ScanResult> {
         let Some(cmd) = read_first_arg(pid) else {
             continue;
         };
-        if !cmd.contains("php-fpm:") {
+        if cmd.contains("php-fpm:") {
+            found.push((pid, cmd, get_ppid(pid)));
+        }
+    }
+
+    let mut master_info: Vec<MasterInfo> = Vec::new();
+    for (pid, cmd, _) in &found {
+        if !cmd.contains("master process") {
             continue;
         }
+        let exe = fs::read_link(format!("/proc/{pid}/exe"))
+            .ok()
+            .map(|p| p.to_string_lossy().into_owned());
+        master_info.push(MasterInfo {
+            pid: *pid,
+            config: config_from_command(cmd),
+            version: version_for(cmd, exe.as_deref()),
+        });
+    }
+
+    let mut pools: Vec<PoolScan> = Vec::new();
+    for (pid, cmd, ppid) in &found {
         if cmd.contains("master process") {
-            masters.push(pid);
             continue;
         }
-        let Some(name) = pool_name(&cmd) else {
+        let Some(name) = pool_name(cmd) else {
             continue;
         };
+        let version = ppid
+            .and_then(|parent| master_info.iter().find(|m| m.pid == parent))
+            .and_then(|m| m.version.clone());
         let worker = Worker {
-            pid,
-            state: get_state(pid),
-            rss_kb: get_rss_kb(pid),
+            pid: *pid,
+            state: get_state(*pid),
+            rss_kb: get_rss_kb(*pid),
         };
-        match pools.iter_mut().find(|p| p.name == name) {
+        match pools.iter_mut().find(|p| p.name == name && p.version == version) {
             Some(p) => p.workers.push(worker),
             None => pools.push(PoolScan {
                 name,
+                version,
                 workers: vec![worker],
             }),
         }
     }
 
-    pools.sort_by(|a, b| a.name.cmp(&b.name));
-    masters.sort();
-    Ok(ScanResult { pools, masters })
+    pools.sort_by(|a, b| a.name.cmp(&b.name).then_with(|| a.version.cmp(&b.version)));
+    master_info.sort_by_key(|m| m.pid);
+    let masters = master_info.iter().map(|m| m.pid).collect();
+    Ok(ScanResult {
+        pools,
+        masters,
+        master_info,
+    })
 }
 
 /// Depth of a pool's TCP accept queue (backlog),
@@ -204,6 +348,22 @@ fn parse_state(stat: &str) -> char {
         .unwrap_or('?')
 }
 
+/// Parent PID from /proc/[pid]/stat (4th field after the command name).
+#[cfg(target_os = "linux")]
+fn get_ppid(pid: i32) -> Option<i32> {
+    let s = fs::read_to_string(format!("/proc/{pid}/stat")).ok()?;
+    parse_ppid(&s)
+}
+
+#[cfg(any(target_os = "linux", test))]
+fn parse_ppid(stat: &str) -> Option<i32> {
+    let idx = stat.rfind(')')?;
+    stat[idx + 1..]
+        .split_whitespace()
+        .nth(1)
+        .and_then(|v| v.parse().ok())
+}
+
 /// VmRSS from /proc/[pid]/status, in KB. -1 if unavailable.
 #[cfg(target_os = "linux")]
 fn get_rss_kb(pid: i32) -> i64 {
@@ -242,61 +402,83 @@ mod bsd {
     use super::*;
     use std::process::Command;
 
-    /// Scans processes via `ps`: pid, state, RSS and command line.
+    /// Scans processes via `ps`: pid, parent, state, RSS and command line.
     /// The master ("php-fpm: master process (...)") is excluded from the workers.
     pub fn scan() -> io::Result<ScanResult> {
         let out = Command::new("ps")
-            .args(["-axo", "pid=,state=,rss=,command="])
+            .args(["-axo", "pid=,ppid=,state=,rss=,command="])
             .output()?;
         if !out.status.success() {
             return Err(io::Error::other("ps exited with an error status"));
         }
         let text = String::from_utf8_lossy(&out.stdout);
-        let mut pools: Vec<PoolScan> = Vec::new();
-        let mut masters: Vec<i32> = Vec::new();
+        let found: Vec<(i32, i32, char, i64, String)> = text
+            .lines()
+            .filter_map(parse_ps_line)
+            .filter(|(_, _, _, _, cmd)| cmd.contains("php-fpm:"))
+            .collect();
 
-        for line in text.lines() {
-            let Some((pid, state, rss_kb, cmd)) = parse_ps_line(line) else {
-                continue;
-            };
-            if !cmd.contains("php-fpm:") {
-                continue;
-            }
+        let mut master_info: Vec<MasterInfo> = found
+            .iter()
+            .filter(|(_, _, _, _, cmd)| cmd.contains("master process"))
+            .map(|(pid, _, _, _, cmd)| MasterInfo {
+                pid: *pid,
+                config: config_from_command(cmd),
+                version: version_for(cmd, None),
+            })
+            .collect();
+
+        let mut pools: Vec<PoolScan> = Vec::new();
+        for (pid, ppid, state, rss_kb, cmd) in &found {
             if cmd.contains("master process") {
-                masters.push(pid);
                 continue;
             }
-            let Some(name) = pool_name(&cmd) else {
+            let Some(name) = pool_name(cmd) else {
                 continue;
             };
-            let worker = Worker { pid, state, rss_kb };
-            match pools.iter_mut().find(|p| p.name == name) {
+            let version = master_info
+                .iter()
+                .find(|m| m.pid == *ppid)
+                .and_then(|m| m.version.clone());
+            let worker = Worker {
+                pid: *pid,
+                state: *state,
+                rss_kb: *rss_kb,
+            };
+            match pools.iter_mut().find(|p| p.name == name && p.version == version) {
                 Some(p) => p.workers.push(worker),
                 None => pools.push(PoolScan {
                     name,
+                    version,
                     workers: vec![worker],
                 }),
             }
         }
 
-        pools.sort_by(|a, b| a.name.cmp(&b.name));
-        masters.sort();
-        Ok(ScanResult { pools, masters })
+        pools.sort_by(|a, b| a.name.cmp(&b.name).then_with(|| a.version.cmp(&b.version)));
+        master_info.sort_by_key(|m| m.pid);
+        let masters = master_info.iter().map(|m| m.pid).collect();
+        Ok(ScanResult {
+            pools,
+            masters,
+            master_info,
+        })
     }
 
-    /// Parses a `ps -o pid=,state=,rss=,command=` line, e.g. "1234 S  8192
+    /// Parses a `ps -o pid=,ppid=,state=,rss=,command=` line, e.g. "1234 1 S  8192
     /// php-fpm: pool www". The state may be multi-character ("Ss"): keep
     /// the first one (R = running, S = sleeping, as in /proc/[pid]/stat).
-    fn parse_ps_line(line: &str) -> Option<(i32, char, i64, String)> {
+    fn parse_ps_line(line: &str) -> Option<(i32, i32, char, i64, String)> {
         let mut f = line.split_whitespace();
         let pid = f.next()?.parse().ok()?;
+        let ppid = f.next()?.parse().ok()?;
         let state = f.next()?.chars().next()?;
         let rss = f.next()?.parse().ok()?;
         let cmd: Vec<&str> = f.collect();
         if cmd.is_empty() {
             return None;
         }
-        Some((pid, state, rss, cmd.join(" ")))
+        Some((pid, ppid, state, rss, cmd.join(" ")))
     }
 
     /// TCP accept queue (backlog) of a pool, read from
@@ -361,8 +543,10 @@ mod bsd {
 
         #[test]
         fn parse_ps_worker_line() {
-            let (pid, state, rss, cmd) = parse_ps_line("1234 S  8192 php-fpm: pool www").unwrap();
+            let (pid, ppid, state, rss, cmd) =
+                parse_ps_line("1234 4242 S  8192 php-fpm: pool www").unwrap();
             assert_eq!(pid, 1234);
+            assert_eq!(ppid, 4242);
             assert_eq!(state, 'S');
             assert_eq!(rss, 8192);
             assert_eq!(cmd, "php-fpm: pool www");
@@ -370,14 +554,14 @@ mod bsd {
 
         #[test]
         fn parse_ps_state_multichar() {
-            let (_, state, _, _) = parse_ps_line("1234 Ss  8192 /sbin/launchd").unwrap();
+            let (_, _, state, _, _) = parse_ps_line("1234 1 Ss  8192 /sbin/launchd").unwrap();
             assert_eq!(state, 'S');
         }
 
         #[test]
         fn parse_ps_garbage() {
             assert!(parse_ps_line("").is_none());
-            assert!(parse_ps_line("abc def ghi").is_none());
+            assert!(parse_ps_line("abc def ghi jkl").is_none());
             assert!(parse_ps_line("1234 S  8192").is_none());
         }
 
@@ -470,6 +654,28 @@ mod tests {
         target_os = "netbsd",
         target_os = "dragonfly"
     ))]
+    #[test]
+    fn master_title_yields_config_and_version() {
+        let cmd = "php-fpm: master process (/etc/php/8.2/fpm/php-fpm.conf)";
+        assert_eq!(
+            config_from_command(cmd).as_deref(),
+            Some("/etc/php/8.2/fpm/php-fpm.conf")
+        );
+        assert_eq!(version_for(cmd, None).as_deref(), Some("8.2"));
+        assert_eq!(
+            version_for("php-fpm: master process (/usr/local/etc/php-fpm.conf)", None),
+            None
+        );
+        assert_eq!(
+            version_for(
+                "php-fpm: master process (/usr/local/etc/php-fpm.conf)",
+                Some("/usr/sbin/php-fpm8.3")
+            )
+            .as_deref(),
+            Some("8.3")
+        );
+    }
+
     #[test]
     fn extract_pool_name() {
         assert_eq!(pool_name("php-fpm: pool www").as_deref(), Some("www"));
