@@ -34,6 +34,15 @@ pub struct ScanResult {
 }
 
 /// Reads the config path from a PHP-FPM process title.
+#[cfg(any(
+    target_os = "linux",
+    target_os = "macos",
+    target_os = "freebsd",
+    target_os = "openbsd",
+    target_os = "netbsd",
+    target_os = "dragonfly",
+    test
+))]
 fn config_from_command(cmd: &str) -> Option<String> {
     let start = cmd.find('(')?;
     let end = start + 1 + cmd[start + 1..].find(')')?;
@@ -41,13 +50,20 @@ fn config_from_command(cmd: &str) -> Option<String> {
 }
 
 /// Detects the PHP version from the master process title or its executable.
+#[cfg(any(
+    target_os = "linux",
+    target_os = "macos",
+    target_os = "freebsd",
+    target_os = "openbsd",
+    target_os = "netbsd",
+    target_os = "dragonfly",
+    test
+))]
 fn version_for(cmd: &str, exe: Option<&str>) -> Option<String> {
     config_from_command(cmd)
         .as_deref()
         .and_then(|p| crate::config::version_from_path(std::path::Path::new(p)))
-        .or_else(|| {
-            exe.and_then(|e| crate::config::version_from_path(std::path::Path::new(e)))
-        })
+        .or_else(|| exe.and_then(|e| crate::config::version_from_path(std::path::Path::new(e))))
 }
 
 /// Physical memory reported by the operating system, in KB.
@@ -190,7 +206,10 @@ pub fn scan() -> io::Result<ScanResult> {
             state: get_state(*pid),
             rss_kb: get_rss_kb(*pid),
         };
-        match pools.iter_mut().find(|p| p.name == name && p.version == version) {
+        match pools
+            .iter_mut()
+            .find(|p| p.name == name && p.version == version)
+        {
             Some(p) => p.workers.push(worker),
             None => pools.push(PoolScan {
                 name,
@@ -264,7 +283,8 @@ pub fn accept_backlog(listen: &str) -> Option<u32> {
     target_os = "freebsd",
     target_os = "openbsd",
     target_os = "netbsd",
-    target_os = "dragonfly"
+    target_os = "dragonfly",
+    test
 ))]
 fn split_listen(listen: &str) -> (String, u16) {
     let l = listen.trim();
@@ -313,7 +333,8 @@ fn read_first_arg(pid: i32) -> Option<String> {
     target_os = "freebsd",
     target_os = "openbsd",
     target_os = "netbsd",
-    target_os = "dragonfly"
+    target_os = "dragonfly",
+    test
 ))]
 pub fn pool_name(cmd: &str) -> Option<String> {
     let idx = cmd.find("pool ")?;
@@ -355,7 +376,7 @@ fn get_ppid(pid: i32) -> Option<i32> {
     parse_ppid(&s)
 }
 
-#[cfg(any(target_os = "linux", test))]
+#[cfg(target_os = "linux")]
 fn parse_ppid(stat: &str) -> Option<i32> {
     let idx = stat.rfind(')')?;
     stat[idx + 1..]
@@ -445,7 +466,10 @@ mod bsd {
                 state: *state,
                 rss_kb: *rss_kb,
             };
-            match pools.iter_mut().find(|p| p.name == name && p.version == version) {
+            match pools
+                .iter_mut()
+                .find(|p| p.name == name && p.version == version)
+            {
                 Some(p) => p.workers.push(worker),
                 None => pools.push(PoolScan {
                     name,
@@ -646,14 +670,6 @@ pub fn accept_backlog(_listen: &str) -> Option<u32> {
 mod tests {
     use super::*;
 
-    #[cfg(any(
-        target_os = "linux",
-        target_os = "macos",
-        target_os = "freebsd",
-        target_os = "openbsd",
-        target_os = "netbsd",
-        target_os = "dragonfly"
-    ))]
     #[test]
     fn master_title_yields_config_and_version() {
         let cmd = "php-fpm: master process (/etc/php/8.2/fpm/php-fpm.conf)";
@@ -663,7 +679,10 @@ mod tests {
         );
         assert_eq!(version_for(cmd, None).as_deref(), Some("8.2"));
         assert_eq!(
-            version_for("php-fpm: master process (/usr/local/etc/php-fpm.conf)", None),
+            version_for(
+                "php-fpm: master process (/usr/local/etc/php-fpm.conf)",
+                None
+            ),
             None
         );
         assert_eq!(
@@ -687,14 +706,6 @@ mod tests {
         assert_eq!(pool_name("nginx"), None);
     }
 
-    #[cfg(any(
-        target_os = "linux",
-        target_os = "macos",
-        target_os = "freebsd",
-        target_os = "openbsd",
-        target_os = "netbsd",
-        target_os = "dragonfly"
-    ))]
     #[test]
     fn split_listen_addr() {
         assert_eq!(split_listen("9001"), ("".to_string(), 9001));
@@ -705,14 +716,6 @@ mod tests {
         );
     }
 
-    #[cfg(any(
-        target_os = "linux",
-        target_os = "macos",
-        target_os = "freebsd",
-        target_os = "openbsd",
-        target_os = "netbsd",
-        target_os = "dragonfly"
-    ))]
     #[test]
     fn split_listen_edge_cases() {
         assert_eq!(
@@ -725,14 +728,6 @@ mod tests {
         assert_eq!(split_listen("not-a-port"), ("".to_string(), 9000));
     }
 
-    #[cfg(any(
-        target_os = "linux",
-        target_os = "macos",
-        target_os = "freebsd",
-        target_os = "openbsd",
-        target_os = "netbsd",
-        target_os = "dragonfly"
-    ))]
     #[test]
     fn pool_name_accepts_spaces() {
         assert_eq!(

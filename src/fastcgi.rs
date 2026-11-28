@@ -89,7 +89,9 @@ fn connect(listen: &str) -> Result<Stream, String> {
         }
         #[cfg(not(unix))]
         {
-            return Err(format!("Unix sockets are not available on this platform: {target}"));
+            return Err(format!(
+                "Unix sockets are not available on this platform: {target}"
+            ));
         }
     }
 
@@ -190,7 +192,10 @@ fn temp_script() -> Result<(PathBuf, PathBuf), String> {
     let base = std::path::PathBuf::from("/tmp");
     #[cfg(not(unix))]
     let base = std::env::temp_dir();
-    let dir = base.join(format!("fpm-monitor-phpinfo-{}-{nonce}", std::process::id()));
+    let dir = base.join(format!(
+        "fpm-monitor-phpinfo-{}-{nonce}",
+        std::process::id()
+    ));
     fs::create_dir(&dir).map_err(|e| format!("cannot create {}: {e}", dir.display()))?;
     #[cfg(unix)]
     {
@@ -276,11 +281,7 @@ pub fn phpinfo(listen: &str) -> Result<String, String> {
     let (dir, file) = temp_script()?;
     let result = (|| {
         let mut stream = connect(listen)?;
-        let raw = exchange(
-            &mut stream,
-            &file.to_string_lossy(),
-            &dir.to_string_lossy(),
-        )?;
+        let raw = exchange(&mut stream, &file.to_string_lossy(), &dir.to_string_lossy())?;
         let text = String::from_utf8_lossy(&raw);
         phpinfo::html_body(&text)
             .ok_or_else(|| "the pool did not return an HTML document".to_string())

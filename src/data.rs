@@ -45,9 +45,9 @@ pub fn build_rows(scan: ScanResult, cfg: &Config) -> Vec<Row> {
                 .iter()
                 .find(|p| p.name == name && p.version == wanted_version)
                 .or_else(|| {
-                    scan.pools
-                        .iter()
-                        .find(|p| p.name == name && (p.version.is_none() || wanted_version.is_none()))
+                    scan.pools.iter().find(|p| {
+                        p.name == name && (p.version.is_none() || wanted_version.is_none())
+                    })
                 })
                 .cloned();
             let workers = sc.as_ref().map(|p| p.workers.len()).unwrap_or(0);
@@ -161,13 +161,16 @@ pub fn mock_config() -> Config {
     app.config_file = Some(PathBuf::from("/etc/php/8.2/fpm/pool.d/app.conf"));
     pools.insert("app".to_string(), app);
 
-    let config_files = ["/etc/php/8.2/fpm/php-fpm.conf", "/etc/php/8.3/fpm/php-fpm.conf"]
-        .iter()
-        .map(|p| crate::config::ConfigFile {
-            path: PathBuf::from(p),
-            version: crate::config::version_from_path(Path::new(p)),
-        })
-        .collect();
+    let config_files = [
+        "/etc/php/8.2/fpm/php-fpm.conf",
+        "/etc/php/8.3/fpm/php-fpm.conf",
+    ]
+    .iter()
+    .map(|p| crate::config::ConfigFile {
+        path: PathBuf::from(p),
+        version: crate::config::version_from_path(Path::new(p)),
+    })
+    .collect();
 
     Config {
         pools,

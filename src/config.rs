@@ -61,7 +61,10 @@ pub fn version_from_path(path: &Path) -> Option<String> {
         // Executable names such as php-fpm8.2 or php8.2-fpm.
         for prefix in ["php-fpm", "php"] {
             if let Some(rest) = part.strip_prefix(prefix) {
-                let digits: String = rest.chars().take_while(|c| c.is_ascii_digit() || *c == '.').collect();
+                let digits: String = rest
+                    .chars()
+                    .take_while(|c| c.is_ascii_digit() || *c == '.')
+                    .collect();
                 if is_version(&digits) {
                     return Some(digits);
                 }
@@ -111,29 +114,33 @@ impl Config {
     pub fn installations(&self) -> Vec<Installation> {
         let mut map: HashMap<Option<String>, Installation> = HashMap::new();
         for file in &self.config_files {
-            let entry = map.entry(file.version.clone()).or_insert_with(|| Installation {
-                version: file.version.clone(),
-                label: match &file.version {
-                    Some(v) => format!("PHP-FPM {v}"),
-                    None => "PHP-FPM".to_string(),
-                },
-                configs: Vec::new(),
-                pools: Vec::new(),
-            });
+            let entry = map
+                .entry(file.version.clone())
+                .or_insert_with(|| Installation {
+                    version: file.version.clone(),
+                    label: match &file.version {
+                        Some(v) => format!("PHP-FPM {v}"),
+                        None => "PHP-FPM".to_string(),
+                    },
+                    configs: Vec::new(),
+                    pools: Vec::new(),
+                });
             if !entry.configs.contains(&file.path) {
                 entry.configs.push(file.path.clone());
             }
         }
         for pool in self.pools.values() {
-            let entry = map.entry(pool.version.clone()).or_insert_with(|| Installation {
-                version: pool.version.clone(),
-                label: match &pool.version {
-                    Some(v) => format!("PHP-FPM {v}"),
-                    None => "PHP-FPM".to_string(),
-                },
-                configs: pool.config_file.clone().into_iter().collect(),
-                pools: Vec::new(),
-            });
+            let entry = map
+                .entry(pool.version.clone())
+                .or_insert_with(|| Installation {
+                    version: pool.version.clone(),
+                    label: match &pool.version {
+                        Some(v) => format!("PHP-FPM {v}"),
+                        None => "PHP-FPM".to_string(),
+                    },
+                    configs: pool.config_file.clone().into_iter().collect(),
+                    pools: Vec::new(),
+                });
             if !entry.pools.contains(&pool.name) {
                 entry.pools.push(pool.name.clone());
             }
@@ -273,6 +280,9 @@ pub fn discover_files(cli_path: Option<&Path>) -> Vec<ConfigFile> {
         .collect()
 }
 
+/// Test helper kept for the existing path-based API; production code uses
+/// `load_files` so each config carries its detected PHP version.
+#[cfg(test)]
 pub fn load(files: &[PathBuf]) -> Config {
     let detailed: Vec<ConfigFile> = files
         .iter()
@@ -287,7 +297,7 @@ pub fn load(files: &[PathBuf]) -> Config {
 /// Loads versioned configurations. Pool names shared by several PHP versions
 /// become distinct entries (`www@8.2`, `www@8.3`) so both remain visible.
 pub fn load_files(files: &[ConfigFile]) -> Config {
-    let mut parsed: Vec<(ConfigFile, Config)> = Vec::new();
+    let mut parsed: Vec<Config> = Vec::new();
     for file in files {
         let mut config = Config::default();
         parse_file(&file.path, &mut config);
@@ -298,11 +308,11 @@ pub fn load_files(files: &[ConfigFile]) -> Config {
             pool.version = file.version.clone();
             pool.config_file = Some(file.path.clone());
         }
-        parsed.push((file.clone(), config));
+        parsed.push(config);
     }
 
     let mut counts: HashMap<String, usize> = HashMap::new();
-    for (_, config) in &parsed {
+    for config in &parsed {
         for pool in config.pools.values() {
             *counts.entry(pool.name.clone()).or_default() += 1;
         }
@@ -312,7 +322,7 @@ pub fn load_files(files: &[ConfigFile]) -> Config {
         config_files: files.to_vec(),
         ..Default::default()
     };
-    for (file, config) in parsed {
+    for config in parsed {
         out.globals.extend(config.globals);
         if config.global_max_requests.is_some() {
             out.global_max_requests = config.global_max_requests;
@@ -320,7 +330,7 @@ pub fn load_files(files: &[ConfigFile]) -> Config {
         if config.global_memory_limit.is_some() {
             out.global_memory_limit = config.global_memory_limit;
         }
-        for (key, mut pool) in config.pools {
+        for (key, pool) in config.pools {
             let store_key = if counts.get(&pool.name).copied().unwrap_or(0) > 1 {
                 format!(
                     "{}@{}",
@@ -333,11 +343,21 @@ pub fn load_files(files: &[ConfigFile]) -> Config {
             match out.pools.get_mut(&store_key) {
                 Some(existing) => {
                     existing.raw.extend(pool.raw);
-                    if pool.user.is_some() { existing.user = pool.user; }
-                    if pool.pm.is_some() { existing.pm = pool.pm; }
-                    if pool.listen.is_some() { existing.listen = pool.listen; }
-                    if pool.max_children.is_some() { existing.max_children = pool.max_children; }
-                    if pool.memory_limit.is_some() { existing.memory_limit = pool.memory_limit; }
+                    if pool.user.is_some() {
+                        existing.user = pool.user;
+                    }
+                    if pool.pm.is_some() {
+                        existing.pm = pool.pm;
+                    }
+                    if pool.listen.is_some() {
+                        existing.listen = pool.listen;
+                    }
+                    if pool.max_children.is_some() {
+                        existing.max_children = pool.max_children;
+                    }
+                    if pool.memory_limit.is_some() {
+                        existing.memory_limit = pool.memory_limit;
+                    }
                 }
                 None => {
                     out.pools.insert(store_key, pool);

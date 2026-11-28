@@ -634,11 +634,7 @@ impl From<&logs::PoolLogs> for LogView {
     }
 }
 
-fn pool_views(
-    rows: &[Row],
-    requests: &HashMap<String, u32>,
-    cfg: &Config,
-) -> Vec<PoolView> {
+fn pool_views(rows: &[Row], requests: &HashMap<String, u32>, cfg: &Config) -> Vec<PoolView> {
     rows.iter()
         .map(|r| {
             let memory_kb = r
@@ -696,9 +692,16 @@ fn config_view(cfg: &Config) -> ConfigView {
         .pools
         .iter()
         .map(|(name, p)| PoolConfigView {
-            name: if p.name.is_empty() { name.clone() } else { p.name.clone() },
+            name: if p.name.is_empty() {
+                name.clone()
+            } else {
+                p.name.clone()
+            },
             version: p.version.clone(),
-            config_file: p.config_file.as_ref().map(|f| f.to_string_lossy().into_owned()),
+            config_file: p
+                .config_file
+                .as_ref()
+                .map(|f| f.to_string_lossy().into_owned()),
             directives: p.raw.clone(),
         })
         .collect();
@@ -1110,8 +1113,7 @@ mod tests {
     use std::net::TcpListener;
 
     fn mock_state() -> State {
-        let state = State::new(collect(&data::mock_config(), true), 1, true);
-        state
+        State::new(collect(&data::mock_config(), true), 1, true)
     }
 
     fn http_get(request: &str) -> String {
@@ -1287,7 +1289,10 @@ mod tests {
         assert!(response.contains("data.php_memory_kb"));
         assert!(response.contains("function flameColor"));
         assert!(!response.contains("id=\"tab-info\""));
-        assert!(!response.contains("<kbd"), "the shortcut badges were removed");
+        assert!(
+            !response.contains("<kbd"),
+            "the shortcut badges were removed"
+        );
         assert!(
             !response.contains("grid-template-columns: repeat(2"),
             "the compact menu must show one item per line"
@@ -1352,8 +1357,14 @@ mod tests {
 
     #[test]
     fn query_values_are_percent_decoded() {
-        assert_eq!(query_value("pool=www%20api&x=1", "pool").as_deref(), Some("www api"));
-        assert_eq!(query_value("pool=www+api", "pool").as_deref(), Some("www api"));
+        assert_eq!(
+            query_value("pool=www%20api&x=1", "pool").as_deref(),
+            Some("www api")
+        );
+        assert_eq!(
+            query_value("pool=www+api", "pool").as_deref(),
+            Some("www api")
+        );
         assert_eq!(query_value("x=1", "pool"), None);
     }
 

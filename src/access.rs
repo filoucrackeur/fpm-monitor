@@ -82,7 +82,11 @@ pub fn filter_config(cfg: Config, allowed: &Option<HashSet<String>>) -> Config {
             .pools
             .into_iter()
             .filter(|(key, pool)| {
-                let name = if pool.name.is_empty() { key.as_str() } else { &pool.name };
+                let name = if pool.name.is_empty() {
+                    key.as_str()
+                } else {
+                    &pool.name
+                };
                 allowed.contains(name)
             })
             .collect(),
