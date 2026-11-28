@@ -64,6 +64,35 @@ Windows**, över **18 målarkitekturer**. Gränssnittet finns på 22 språk
 
 ## Installation
 
+### Installationsskript (Linux och macOS)
+
+Skriptet identifierar operativsystem och CPU-arkitektur, hämtar motsvarande release-binär och installerar `fpm-monitor` i en katalog som redan finns i `PATH`:
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/filoucrackeur/fpm-monitor/main/install.sh | sh
+```
+
+- **Linux**: `/usr/local/bin`
+- **macOS**: Homebrews `bin`-katalog när Homebrew är installerat (`/usr/local/bin` annars)
+
+`sudo` används bara när målkatalogen inte är skrivbar.
+
+```sh
+./install.sh --bin target/release/fpm-monitor
+./install.sh --version 1.8.0 --dir "$HOME/.local/bin"
+./install.sh --uninstall
+```
+
+För en lokal build installerar `sudo make install` i `/usr/local/bin` (använd `PREFIX=/opt/homebrew` för Homebrews prefix).
+
+Windows (PowerShell):
+
+```powershell
+.\install.ps1
+```
+
+Det installerar i `%LOCALAPPDATA%\Programs\fpm-monitor\bin` och lägger till katalogen i användarens `PATH`. Använd `-InstallDir`, `-Bin` och `-Uninstall` för att byta mål, installera en lokal build eller avinstallera.
+
 ### Färdigbyggda binärer
 
 Varje [utgåva](https://github.com/filoucrackeur/fpm-monitor/releases) innehåller

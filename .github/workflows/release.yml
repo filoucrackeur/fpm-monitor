@@ -377,6 +377,13 @@ jobs:
             brew install fpm-monitor
             ```
 
+            ### Installer script
+            Linux and macOS:
+            ```sh
+            curl -fsSL https://github.com/filoucrackeur/fpm-monitor/releases/latest/download/install.sh | sh
+            ```
+            Windows: download `install.ps1` and run it in PowerShell.
+
             ### Docker
             A multi-arch image is published for `linux/amd64`, `linux/arm64`,
             `linux/ppc64le` and `linux/riscv64`:
@@ -398,4 +405,6 @@ jobs:
             artifacts/*
             LICENSE
             README.md
+            install.sh
+            install.ps1
           generate_release_notes: true

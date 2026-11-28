@@ -63,6 +63,35 @@ ile 22 dilde (varsayılan: İngilizce) kullanılabilir ve bu belge 22 dile çevr
 
 ## Kurulum
 
+### Kurulum betiği (Linux ve macOS)
+
+Betik işletim sistemini ve CPU mimarisini algılar, eşleşen sürüm ikili dosyasını indirir ve `fpm-monitor` programını zaten `PATH` içinde olan bir dizine kurar:
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/filoucrackeur/fpm-monitor/main/install.sh | sh
+```
+
+- **Linux**: `/usr/local/bin`
+- **macOS**: Homebrew kuruluysa Homebrew'un `bin` dizini (aksi halde `/usr/local/bin`)
+
+`sudo` yalnızca hedef dizine yazılamadığında kullanılır.
+
+```sh
+./install.sh --bin target/release/fpm-monitor
+./install.sh --version 1.8.0 --dir "$HOME/.local/bin"
+./install.sh --uninstall
+```
+
+Yerel derleme için `sudo make install` `/usr/local/bin` dizinine kurar (Homebrew öneki için `PREFIX=/opt/homebrew` kullanın).
+
+Windows (PowerShell):
+
+```powershell
+.\install.ps1
+```
+
+`%LOCALAPPDATA%\Programs\fpm-monitor\bin` dizinine kurar ve bu dizini kullanıcı `PATH` değişkenine ekler. Hedefi değiştirmek, yerel derlemeyi kurmak veya kaldırmak için `-InstallDir`, `-Bin` ve `-Uninstall` kullanın.
+
 ### Hazır ikili dosyalar
 
 Her [sürüm](https://github.com/filoucrackeur/fpm-monitor/releases), desteklenen tüm

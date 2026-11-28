@@ -66,6 +66,35 @@ Windows** на **18 целевых архитектурах**. Интерфей�
 
 ## Установка
 
+### Скрипт установки (Linux и macOS)
+
+Скрипт определяет операционную систему и архитектуру процессора, скачивает подходящий бинарный файл релиза и устанавливает `fpm-monitor` в каталог, который уже есть в `PATH`:
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/filoucrackeur/fpm-monitor/main/install.sh | sh
+```
+
+- **Linux**: `/usr/local/bin`
+- **macOS**: каталог `bin` Homebrew, если Homebrew установлен (иначе `/usr/local/bin`)
+
+`sudo` используется только тогда, когда каталог назначения недоступен для записи.
+
+```sh
+./install.sh --bin target/release/fpm-monitor
+./install.sh --version 1.8.0 --dir "$HOME/.local/bin"
+./install.sh --uninstall
+```
+
+Для локальной сборки `sudo make install` устанавливает в `/usr/local/bin` (используйте `PREFIX=/opt/homebrew` для префикса Homebrew).
+
+Windows (PowerShell):
+
+```powershell
+.\install.ps1
+```
+
+Скрипт устанавливает программу в `%LOCALAPPDATA%\Programs\fpm-monitor\bin` и добавляет этот каталог в пользовательский `PATH`. Используйте `-InstallDir`, `-Bin` и `-Uninstall`, чтобы изменить каталог, установить локальную сборку или удалить программу.
+
 ### Готовые бинарные файлы
 
 Каждый [релиз](https://github.com/filoucrackeur/fpm-monitor/releases) содержит

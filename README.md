@@ -80,6 +80,43 @@ through `php-cgi8.6`.
 
 ## Installation
 
+### Installer script (Linux and macOS)
+
+The installer detects the operating system and CPU architecture, downloads the
+matching release binary and installs `fpm-monitor` in a directory that is
+already on `PATH`:
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/filoucrackeur/fpm-monitor/main/install.sh | sh
+```
+
+- **Linux**: `/usr/local/bin`
+- **macOS**: the Homebrew `bin` directory when Homebrew is installed
+  (`/usr/local/bin` otherwise)
+
+`sudo` is used only when the destination directory is not writable. Options:
+
+```sh
+# install a local build instead of downloading
+./install.sh --bin target/release/fpm-monitor
+
+# choose the release and/or destination
+./install.sh --version 1.8.0 --dir "$HOME/.local/bin"
+
+# remove it
+./install.sh --uninstall
+```
+
+Windows (PowerShell):
+
+```powershell
+.\install.ps1
+```
+
+It installs to `%LOCALAPPDATA%\Programs\fpm-monitor\bin` and adds that directory
+to the user `PATH`. Use `-InstallDir` to change it, `-Bin` for a local build and
+`-Uninstall` to remove it.
+
 ### Prebuilt binaries
 
 Every [release](https://github.com/filoucrackeur/fpm-monitor/releases) contains
@@ -117,6 +154,16 @@ chmod +x fpm-monitor-x86_64-unknown-linux-musl
 cargo build --release
 # the binary is at target/release/fpm-monitor
 ```
+
+To install it system-wide (default prefix: `/usr/local`):
+
+```sh
+sudo make install
+# or pick another prefix, e.g. Homebrew on macOS
+sudo make install PREFIX=/opt/homebrew
+```
+
+The equivalent Cargo command is `cargo install --path . --root /usr/local`.
 
 ### Cross-compilation
 

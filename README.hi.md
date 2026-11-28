@@ -61,6 +61,35 @@ Rust में लिखा गया PHP-FPM पूल मॉनिटर (`fpm
 
 ## स्थापना
 
+### इंस्टॉलर स्क्रिप्ट (Linux और macOS)
+
+स्क्रिप्ट ऑपरेटिंग सिस्टम और CPU आर्किटेक्चर का पता लगाती है, संबंधित रिलीज़ बाइनरी डाउनलोड करती है और `fpm-monitor` को ऐसी डायरेक्टरी में इंस्टॉल करती है जो पहले से `PATH` में है:
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/filoucrackeur/fpm-monitor/main/install.sh | sh
+```
+
+- **Linux**: `/usr/local/bin`
+- **macOS**: Homebrew इंस्टॉल होने पर उसकी `bin` डायरेक्टरी (अन्यथा `/usr/local/bin`)
+
+`sudo` का उपयोग केवल तब होता है जब गंतव्य डायरेक्टरी में लिखा नहीं जा सकता।
+
+```sh
+./install.sh --bin target/release/fpm-monitor
+./install.sh --version 1.8.0 --dir "$HOME/.local/bin"
+./install.sh --uninstall
+```
+
+स्थानीय बिल्ड के लिए, `sudo make install` `/usr/local/bin` में इंस्टॉल करता है (Homebrew उपसर्ग के लिए `PREFIX=/opt/homebrew` का उपयोग करें)।
+
+Windows (PowerShell):
+
+```powershell
+.\install.ps1
+```
+
+यह `%LOCALAPPDATA%\Programs\fpm-monitor\bin` में इंस्टॉल करता है और उस डायरेक्टरी को उपयोगकर्ता के `PATH` में जोड़ता है। गंतव्य बदलने, स्थानीय बिल्ड इंस्टॉल करने या अनइंस्टॉल करने के लिए `-InstallDir`, `-Bin` और `-Uninstall` का उपयोग करें।
+
 ### पूर्व-निर्मित बाइनरी
 
 प्रत्येक [release](https://github.com/filoucrackeur/fpm-monitor/releases) में सभी

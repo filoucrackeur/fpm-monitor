@@ -62,6 +62,35 @@ sprog (standard: engelsk) via `--lang`, og denne dokumentation er oversat til
 
 ## Installation
 
+### Installationsscript (Linux og macOS)
+
+Scriptet registrerer styresystem og CPU-arkitektur, henter den matchende release-binær og installerer `fpm-monitor` i en mappe, der allerede er i `PATH`:
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/filoucrackeur/fpm-monitor/main/install.sh | sh
+```
+
+- **Linux**: `/usr/local/bin`
+- **macOS**: Homebrews `bin`-mappe, når Homebrew er installeret (ellers `/usr/local/bin`)
+
+`sudo` bruges kun, når destinationsmappen ikke er skrivbar.
+
+```sh
+./install.sh --bin target/release/fpm-monitor
+./install.sh --version 1.8.0 --dir "$HOME/.local/bin"
+./install.sh --uninstall
+```
+
+Til en lokal build installerer `sudo make install` i `/usr/local/bin` (brug `PREFIX=/opt/homebrew` for Homebrews præfiks).
+
+Windows (PowerShell):
+
+```powershell
+.\install.ps1
+```
+
+Det installerer i `%LOCALAPPDATA%\Programs\fpm-monitor\bin` og tilføjer mappen til brugerens `PATH`. Brug `-InstallDir`, `-Bin` og `-Uninstall` til at ændre destinationen, installere en lokal build eller afinstallere.
+
 ### Forbyggede binærfiler
 
 Hver [release](https://github.com/filoucrackeur/fpm-monitor/releases) indeholder

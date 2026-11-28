@@ -62,6 +62,35 @@ Rust で書かれた PHP-FPM プールモニター（`fpm-monitor.c` の移植�
 
 ## インストール
 
+### インストーラースクリプト（Linux と macOS）
+
+スクリプトは OS と CPU アーキテクチャを検出し、対応するリリースのバイナリをダウンロードして、`PATH` に含まれるディレクトリへ `fpm-monitor` をインストールします:
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/filoucrackeur/fpm-monitor/main/install.sh | sh
+```
+
+- **Linux**: `/usr/local/bin`
+- **macOS**: Homebrew がインストールされている場合はその `bin` ディレクトリ（それ以外は `/usr/local/bin`）
+
+`sudo` はインストール先に書き込めない場合にのみ使用されます。
+
+```sh
+./install.sh --bin target/release/fpm-monitor
+./install.sh --version 1.8.0 --dir "$HOME/.local/bin"
+./install.sh --uninstall
+```
+
+ローカルビルドの場合、`sudo make install` で `/usr/local/bin` にインストールされます（Homebrew のプレフィックスには `PREFIX=/opt/homebrew` を使用）。
+
+Windows (PowerShell):
+
+```powershell
+.\install.ps1
+```
+
+`%LOCALAPPDATA%\Programs\fpm-monitor\bin` にインストールし、そのディレクトリをユーザーの `PATH` に追加します。`-InstallDir`、`-Bin`、`-Uninstall` でインストール先の変更、ローカルビルドのインストール、アンインストールができます。
+
 ### ビルド済みバイナリ
 
 各[リリース](https://github.com/filoucrackeur/fpm-monitor/releases)には、サポート

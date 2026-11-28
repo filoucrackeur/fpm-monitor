@@ -69,6 +69,35 @@ traducida a 22 idiomas.
 
 ## Instalación
 
+### Script de instalación (Linux y macOS)
+
+El script detecta el sistema operativo y la arquitectura de la CPU, descarga el binario de la versión correspondiente e instala `fpm-monitor` en un directorio que ya está en el `PATH`:
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/filoucrackeur/fpm-monitor/main/install.sh | sh
+```
+
+- **Linux**: `/usr/local/bin`
+- **macOS**: el directorio `bin` de Homebrew cuando está instalado (`/usr/local/bin` en caso contrario)
+
+`sudo` solo se usa cuando el directorio de destino no se puede escribir.
+
+```sh
+./install.sh --bin target/release/fpm-monitor
+./install.sh --version 1.8.0 --dir "$HOME/.local/bin"
+./install.sh --uninstall
+```
+
+Para una compilación local, `sudo make install` instala en `/usr/local/bin` (usa `PREFIX=/opt/homebrew` para el prefijo de Homebrew).
+
+Windows (PowerShell):
+
+```powershell
+.\install.ps1
+```
+
+Instala en `%LOCALAPPDATA%\Programs\fpm-monitor\bin` y añade ese directorio al `PATH` del usuario. Usa `-InstallDir`, `-Bin` y `-Uninstall` para cambiar el destino, instalar una compilación local o desinstalarlo.
+
 ### Binarios precompilados
 
 Cada [versión publicada](https://github.com/filoucrackeur/fpm-monitor/releases)

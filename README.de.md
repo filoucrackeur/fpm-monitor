@@ -64,6 +64,35 @@ Sprachen übersetzt.
 
 ## Installation
 
+### Installationsskript (Linux und macOS)
+
+Das Skript erkennt Betriebssystem und CPU-Architektur, lädt die passende Release-Binärdatei herunter und installiert `fpm-monitor` in einem Verzeichnis, das bereits im `PATH` liegt:
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/filoucrackeur/fpm-monitor/main/install.sh | sh
+```
+
+- **Linux**: `/usr/local/bin`
+- **macOS**: das `bin`-Verzeichnis von Homebrew, wenn Homebrew installiert ist (sonst `/usr/local/bin`)
+
+`sudo` wird nur verwendet, wenn das Zielverzeichnis nicht beschreibbar ist.
+
+```sh
+./install.sh --bin target/release/fpm-monitor
+./install.sh --version 1.8.0 --dir "$HOME/.local/bin"
+./install.sh --uninstall
+```
+
+Für einen lokalen Build installiert `sudo make install` nach `/usr/local/bin` (mit `PREFIX=/opt/homebrew` in das Homebrew-Präfix).
+
+Windows (PowerShell):
+
+```powershell
+.\install.ps1
+```
+
+Es installiert nach `%LOCALAPPDATA%\Programs\fpm-monitor\bin` und fügt das Verzeichnis dem Benutzer-`PATH` hinzu. Mit `-InstallDir`, `-Bin` und `-Uninstall` lässt sich das Ziel ändern, eine lokale Build-Datei installieren oder die Installation entfernen.
+
 ### Vorgebaute Binärdateien
 
 Jede [Release](https://github.com/filoucrackeur/fpm-monitor/releases) enthält rohe

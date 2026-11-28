@@ -57,6 +57,35 @@
 
 ## 安装
 
+### 安装脚本（Linux 和 macOS）
+
+脚本会检测操作系统和 CPU 架构，下载对应的发行版二进制文件，并将 `fpm-monitor` 安装到已在 `PATH` 中的目录：
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/filoucrackeur/fpm-monitor/main/install.sh | sh
+```
+
+- **Linux**: `/usr/local/bin`
+- **macOS**: 安装了 Homebrew 时使用其 `bin` 目录（否则为 `/usr/local/bin`）
+
+仅当目标目录不可写时才会使用 `sudo`。
+
+```sh
+./install.sh --bin target/release/fpm-monitor
+./install.sh --version 1.8.0 --dir "$HOME/.local/bin"
+./install.sh --uninstall
+```
+
+对于本地构建，`sudo make install` 会安装到 `/usr/local/bin`（使用 `PREFIX=/opt/homebrew` 可指定 Homebrew 前缀）。
+
+Windows (PowerShell):
+
+```powershell
+.\install.ps1
+```
+
+脚本会安装到 `%LOCALAPPDATA%\Programs\fpm-monitor\bin`，并将该目录添加到用户 `PATH`。可使用 `-InstallDir`、`-Bin` 和 `-Uninstall` 更改目标目录、安装本地构建或卸载。
+
 ### 预编译二进制文件
 
 每个 [release](https://github.com/filoucrackeur/fpm-monitor/releases) 均包含所有

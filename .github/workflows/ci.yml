@@ -31,6 +31,8 @@ jobs:
         uses: Swatinem/rust-cache@v2
       - name: Check formatting
         run: cargo fmt --all -- --check
+      - name: Check installer syntax
+        run: sh -n install.sh
       - name: Check translated documentation
         run: python3 scripts/check-readmes.py
 
@@ -96,6 +98,47 @@ jobs:
         uses: Swatinem/rust-cache@v2
       - name: Run tests
         run: cargo test --locked --all-targets
+
+  installer:
+    name: Installer (${{ matrix.name }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-latest
+            name: linux
+          - os: macos-15
+            name: macos
+          - os: windows-latest
+            name: windows
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+      - name: Install Rust
+        uses: dtolnay/rust-toolchain@stable
+      - name: Cache
+        uses: Swatinem/rust-cache@v2
+      - name: Build
+        run: cargo build --locked
+      - name: Test Unix installer
+        if: runner.os != 'Windows'
+        shell: bash
+        run: |
+          dest="$RUNNER_TEMP/fpm-monitor-bin"
+          ./install.sh --bin target/debug/fpm-monitor --dir "$dest" --no-sudo
+          "$dest/fpm-monitor" --version
+          ./install.sh --uninstall --dir "$dest" --no-sudo
+          [ ! -e "$dest/fpm-monitor" ]
+      - name: Test Windows installer
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $dest = Join-Path $env:RUNNER_TEMP "fpm-monitor-bin"
+          .\install.ps1 -Bin target\debug\fpm-monitor.exe -InstallDir $dest -NoPathUpdate
+          & (Join-Path $dest "fpm-monitor.exe") --version
+          .\install.ps1 -Uninstall -InstallDir $dest -NoPathUpdate
+          if (Test-Path (Join-Path $dest "fpm-monitor.exe")) { throw "uninstall failed" }
 
   coverage:
     name: Coverage (llvm-cov)

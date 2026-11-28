@@ -68,6 +68,35 @@
 
 ## Εγκατάσταση
 
+### Script εγκατάστασης (Linux και macOS)
+
+Το script εντοπίζει το λειτουργικό σύστημα και την αρχιτεκτονική της CPU, κατεβάζει το αντίστοιχο εκτελέσιμο της έκδοσης και εγκαθιστά το `fpm-monitor` σε κατάλογο που βρίσκεται ήδη στο `PATH`:
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/filoucrackeur/fpm-monitor/main/install.sh | sh
+```
+
+- **Linux**: `/usr/local/bin`
+- **macOS**: ο κατάλογος `bin` του Homebrew, όταν είναι εγκατεστημένο (διαφορετικά `/usr/local/bin`)
+
+Το `sudo` χρησιμοποιείται μόνο όταν ο κατάλογος προορισμού δεν είναι εγγράψιμος.
+
+```sh
+./install.sh --bin target/release/fpm-monitor
+./install.sh --version 1.8.0 --dir "$HOME/.local/bin"
+./install.sh --uninstall
+```
+
+Για τοπική μεταγλώττιση, το `sudo make install` εγκαθιστά στο `/usr/local/bin` (χρησιμοποιήστε `PREFIX=/opt/homebrew` για το πρόθεμα του Homebrew).
+
+Windows (PowerShell):
+
+```powershell
+.\install.ps1
+```
+
+Εγκαθιστά στο `%LOCALAPPDATA%\Programs\fpm-monitor\bin` και προσθέτει τον κατάλογο στο `PATH` του χρήστη. Χρησιμοποιήστε `-InstallDir`, `-Bin` και `-Uninstall` για αλλαγή προορισμού, εγκατάσταση τοπικής έκδοσης ή απεγκατάσταση.
+
 ### Έτοιμα εκτελέσιμα
 
 Κάθε [release](https://github.com/filoucrackeur/fpm-monitor/releases) περιέχει

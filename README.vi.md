@@ -59,6 +59,35 @@ tiếng Anh) qua `--lang`, và tài liệu này được dịch sang 22 ngôn ng
 
 ## Cài đặt
 
+### Script cài đặt (Linux và macOS)
+
+Script phát hiện hệ điều hành và kiến trúc CPU, tải tệp nhị phân của bản phát hành tương ứng và cài đặt `fpm-monitor` vào một thư mục đã có trong `PATH`:
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/filoucrackeur/fpm-monitor/main/install.sh | sh
+```
+
+- **Linux**: `/usr/local/bin`
+- **macOS**: thư mục `bin` của Homebrew khi Homebrew được cài đặt (nếu không thì `/usr/local/bin`)
+
+`sudo` chỉ được dùng khi không thể ghi vào thư mục đích.
+
+```sh
+./install.sh --bin target/release/fpm-monitor
+./install.sh --version 1.8.0 --dir "$HOME/.local/bin"
+./install.sh --uninstall
+```
+
+Đối với bản dựng cục bộ, `sudo make install` cài đặt vào `/usr/local/bin` (dùng `PREFIX=/opt/homebrew` cho tiền tố Homebrew).
+
+Windows (PowerShell):
+
+```powershell
+.\install.ps1
+```
+
+Script cài đặt vào `%LOCALAPPDATA%\Programs\fpm-monitor\bin` và thêm thư mục đó vào `PATH` của người dùng. Dùng `-InstallDir`, `-Bin` và `-Uninstall` để đổi thư mục đích, cài đặt bản dựng cục bộ hoặc gỡ cài đặt.
+
 ### Tệp nhị phân dựng sẵn
 
 Mỗi [bản phát hành](https://github.com/filoucrackeur/fpm-monitor/releases) chứa tệp

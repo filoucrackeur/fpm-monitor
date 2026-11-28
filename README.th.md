@@ -60,6 +60,35 @@ dependency ใด ๆ และทำงานบน **Linux, macOS และ Wi
 
 ## การติดตั้ง
 
+### สคริปต์ติดตั้ง (Linux และ macOS)
+
+สคริปต์จะตรวจจับระบบปฏิบัติการและสถาปัตยกรรม CPU ดาวน์โหลดไบนารีของรีลีสที่ตรงกัน และติดตั้ง `fpm-monitor` ลงในไดเรกทอรีที่มีอยู่ใน `PATH` แล้ว:
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/filoucrackeur/fpm-monitor/main/install.sh | sh
+```
+
+- **Linux**: `/usr/local/bin`
+- **macOS**: ไดเรกทอรี `bin` ของ Homebrew เมื่อติดตั้ง Homebrew แล้ว (มิฉะนั้นคือ `/usr/local/bin`)
+
+`sudo` จะถูกใช้เฉพาะเมื่อไดเรกทอรีปลายทางเขียนไม่ได้
+
+```sh
+./install.sh --bin target/release/fpm-monitor
+./install.sh --version 1.8.0 --dir "$HOME/.local/bin"
+./install.sh --uninstall
+```
+
+สำหรับบิลด์ภายในเครื่อง `sudo make install` จะติดตั้งลงใน `/usr/local/bin` (ใช้ `PREFIX=/opt/homebrew` สำหรับคำนำหน้าของ Homebrew)
+
+Windows (PowerShell):
+
+```powershell
+.\install.ps1
+```
+
+ติดตั้งลงใน `%LOCALAPPDATA%\Programs\fpm-monitor\bin` และเพิ่มไดเรกทอรีนั้นลงใน `PATH` ของผู้ใช้ ใช้ `-InstallDir`, `-Bin` และ `-Uninstall` เพื่อเปลี่ยนปลายทาง ติดตั้งบิลด์ภายในเครื่อง หรือถอนการติดตั้ง
+
 ### ไบนารีที่สร้างไว้ล่วงหน้า
 
 ทุก [release](https://github.com/filoucrackeur/fpm-monitor/releases) มีไบนารีแบบดิบ

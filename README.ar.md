@@ -63,6 +63,35 @@
 
 ## التثبيت
 
+### سكربت التثبيت (Linux و macOS)
+
+يكتشف السكربت نظام التشغيل وبنية المعالج، وينزّل الملف التنفيذي المطابق من الإصدار، ثم يثبّت `fpm-monitor` في مجلد موجود مسبقًا في `PATH`:
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/filoucrackeur/fpm-monitor/main/install.sh | sh
+```
+
+- **Linux**: `/usr/local/bin`
+- **macOS**: مجلد `bin` الخاص بـ Homebrew عند تثبيته (وإلا `/usr/local/bin`)
+
+لا يُستخدم `sudo` إلا عندما يتعذر الكتابة في مجلد الوجهة.
+
+```sh
+./install.sh --bin target/release/fpm-monitor
+./install.sh --version 1.8.0 --dir "$HOME/.local/bin"
+./install.sh --uninstall
+```
+
+للبناء المحلي، يثبّت `sudo make install` في `/usr/local/bin` (استخدم `PREFIX=/opt/homebrew` لبادئة Homebrew).
+
+Windows (PowerShell):
+
+```powershell
+.\install.ps1
+```
+
+يثبّت في `%LOCALAPPDATA%\Programs\fpm-monitor\bin` ويضيف هذا المجلد إلى `PATH` الخاص بالمستخدم. استخدم `-InstallDir` و`-Bin` و`-Uninstall` لتغيير الوجهة أو تثبيت نسخة محلية أو إلغاء التثبيت.
+
 ### ملفات تنفيذية جاهزة
 
 يتضمّن كل [إصدار](https://github.com/filoucrackeur/fpm-monitor/releases) ملفات

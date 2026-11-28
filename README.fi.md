@@ -68,6 +68,35 @@ englanti) `--lang`-valitsimella, ja tämä dokumentaatio on käännetty 22 kiele
 
 ## Asennus
 
+### Asennusskripti (Linux ja macOS)
+
+Skripti tunnistaa käyttöjärjestelmän ja suorittimen arkkitehtuurin, lataa vastaavan julkaisun binäärin ja asentaa `fpm-monitor`-ohjelman hakemistoon, joka on jo `PATH`-ympäristömuuttujassa:
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/filoucrackeur/fpm-monitor/main/install.sh | sh
+```
+
+- **Linux**: `/usr/local/bin`
+- **macOS**: Homebrew'n `bin`-hakemisto, kun Homebrew on asennettu (muuten `/usr/local/bin`)
+
+`sudo`-komentoa käytetään vain, jos kohdehakemistoon ei voi kirjoittaa.
+
+```sh
+./install.sh --bin target/release/fpm-monitor
+./install.sh --version 1.8.0 --dir "$HOME/.local/bin"
+./install.sh --uninstall
+```
+
+Paikallista buildia varten `sudo make install` asentaa hakemistoon `/usr/local/bin` (käytä `PREFIX=/opt/homebrew` Homebrew'n etuliitteelle).
+
+Windows (PowerShell):
+
+```powershell
+.\install.ps1
+```
+
+Se asentaa hakemistoon `%LOCALAPPDATA%\Programs\fpm-monitor\bin` ja lisää hakemiston käyttäjän `PATH`-muuttujaan. Käytä `-InstallDir`-, `-Bin`- ja `-Uninstall`-valitsimia kohteen vaihtamiseen, paikallisen buildin asentamiseen tai poistamiseen.
+
 ### Valmiit binäärit
 
 Jokainen [julkaisu](https://github.com/filoucrackeur/fpm-monitor/releases)

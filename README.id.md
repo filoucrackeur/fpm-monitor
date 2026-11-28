@@ -66,6 +66,35 @@ melalui `--lang`, dan dokumentasi ini diterjemahkan ke dalam 22 bahasa.
 
 ## Instalasi
 
+### Skrip pemasang (Linux dan macOS)
+
+Skrip mendeteksi sistem operasi dan arsitektur CPU, mengunduh biner rilis yang sesuai, lalu memasang `fpm-monitor` ke direktori yang sudah ada di `PATH`:
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/filoucrackeur/fpm-monitor/main/install.sh | sh
+```
+
+- **Linux**: `/usr/local/bin`
+- **macOS**: direktori `bin` Homebrew jika Homebrew terpasang (`/usr/local/bin` jika tidak)
+
+`sudo` hanya digunakan jika direktori tujuan tidak dapat ditulis.
+
+```sh
+./install.sh --bin target/release/fpm-monitor
+./install.sh --version 1.8.0 --dir "$HOME/.local/bin"
+./install.sh --uninstall
+```
+
+Untuk build lokal, `sudo make install` memasang ke `/usr/local/bin` (gunakan `PREFIX=/opt/homebrew` untuk awalan Homebrew).
+
+Windows (PowerShell):
+
+```powershell
+.\install.ps1
+```
+
+Skrip memasang ke `%LOCALAPPDATA%\Programs\fpm-monitor\bin` dan menambahkan direktori tersebut ke `PATH` pengguna. Gunakan `-InstallDir`, `-Bin`, dan `-Uninstall` untuk mengubah tujuan, memasang build lokal, atau menghapusnya.
+
 ### Biner siap pakai
 
 Setiap [release](https://github.com/filoucrackeur/fpm-monitor/releases) berisi

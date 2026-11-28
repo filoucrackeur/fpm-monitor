@@ -63,6 +63,35 @@ Rust로 작성된 PHP-FPM 풀 모니터입니다(`fpm-monitor.c`의 포팅). [Em
 
 ## 설치
 
+### 설치 스크립트(Linux 및 macOS)
+
+스크립트는 운영 체제와 CPU 아키텍처를 감지하고, 해당 릴리스 바이너리를 내려받아 이미 `PATH`에 있는 디렉터리에 `fpm-monitor`를 설치합니다:
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/filoucrackeur/fpm-monitor/main/install.sh | sh
+```
+
+- **Linux**: `/usr/local/bin`
+- **macOS**: Homebrew가 설치되어 있으면 Homebrew의 `bin` 디렉터리(그렇지 않으면 `/usr/local/bin`)
+
+`sudo`는 대상 디렉터리에 쓸 수 없을 때만 사용됩니다.
+
+```sh
+./install.sh --bin target/release/fpm-monitor
+./install.sh --version 1.8.0 --dir "$HOME/.local/bin"
+./install.sh --uninstall
+```
+
+로컬 빌드의 경우 `sudo make install`이 `/usr/local/bin`에 설치합니다(Homebrew 접두사에는 `PREFIX=/opt/homebrew` 사용).
+
+Windows (PowerShell):
+
+```powershell
+.\install.ps1
+```
+
+`%LOCALAPPDATA%\Programs\fpm-monitor\bin`에 설치하고 해당 디렉터리를 사용자 `PATH`에 추가합니다. `-InstallDir`, `-Bin`, `-Uninstall`로 설치 위치 변경, 로컬 빌드 설치, 제거를 할 수 있습니다.
+
 ### 미리 빌드된 바이너리
 
 모든 [릴리스](https://github.com/filoucrackeur/fpm-monitor/releases)에는 지원되는
