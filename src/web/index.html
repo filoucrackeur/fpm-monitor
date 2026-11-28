@@ -379,7 +379,7 @@
   .card .s { color: var(--muted); font-size: 12px; }
   .table-wrap { overflow-x: auto; -webkit-overflow-scrolling: touch; }
   table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
-  th, td { text-align: end; padding: 9px 10px; border-bottom: 1px solid var(--border); white-space: nowrap; }
+  th, td { text-align: end; vertical-align: middle; padding: 9px 10px; border-bottom: 1px solid var(--border); white-space: nowrap; }
   th { color: var(--surface-text); background: var(--surface-head); font-size: 11px; text-transform: uppercase; letter-spacing: .08em; font-weight: 600; border-bottom: 1px solid var(--blue-mid); }
   th:first-child, td:first-child { text-align: start; }
   tbody tr:nth-child(odd) { background: var(--row-odd); }
@@ -390,7 +390,13 @@
   .listen-icon svg { width: 14px; height: 14px; display: block; }
   .listen-icon.unix { color: var(--magenta-mid); }
   .listen-icon.tcp { color: var(--blue-mid); }
-  .type { display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 11px; font-weight: 700; border: 1px solid var(--border); }
+  .type-cell { text-align: center; }
+  .type {
+    display: inline-flex; align-items: center; justify-content: center;
+    min-height: 22px; padding: 0 9px; border-radius: 999px;
+    font-size: 11px; font-weight: 700; line-height: 1; white-space: nowrap;
+    vertical-align: middle; border: 1px solid var(--border);
+  }
   .type.static { color: var(--blue); border-color: rgba(79, 91, 147, 0.4); background: rgba(79, 91, 147, 0.08); }
   .type.dynamic { color: var(--magenta); border-color: rgba(121, 56, 98, 0.4); background: rgba(121, 56, 98, 0.08); }
   .type.ondemand { color: var(--blue); border-color: rgba(122, 134, 184, 0.45); background: rgba(122, 134, 184, 0.1); }
@@ -629,7 +635,7 @@
           <thead>
             <tr>
               <th scope="col" data-i18n="pool">Pool</th>
-              <th scope="col" data-i18n="type">Type</th>
+              <th scope="col" class="type-cell" data-i18n="type">Type</th>
               <th scope="col" data-i18n="workers">Workers</th>
               <th scope="col" data-i18n="running">Running</th>
               <th scope="col" data-i18n="idle">Idle</th>
@@ -1132,6 +1138,18 @@
     td.appendChild(document.createTextNode(pool.name));
   }
 
+  function updateTypeCell(td, pool) {
+    const value = pool.pm || "unknown";
+    if (td.dataset.type === value && td.firstElementChild) {
+      setText(td.firstElementChild, value);
+      return;
+    }
+    td.dataset.type = value;
+    td.className = "type-cell";
+    td.textContent = "";
+    td.appendChild(el("span", "type " + value, value));
+  }
+
   function updateWorkers(body, pool) {
     const workers = pool.worker_list || [];
     const detail = findRow(body, "poolWorkers", pool.name);
@@ -1196,11 +1214,14 @@
 
       const cells = [
         [null, pool.name],
-        ["type " + (pool.pm || "unknown"), pool.pm || "?"],
+        [null, pool.pm || "?"],
         ["", pool.workers],
         [ratioClass(pool.running, pool.max_children), pool.running],
         ["", pool.idle],
-        [pool.backlog ? "warn" : "", pool.backlog === null ? opt(pool.backlog_max) : pool.backlog + " / " + opt(pool.backlog_max)],
+        // Unix sockets expose no accept queue: show an unknown depth, never the max alone.
+        [pool.backlog ? "warn" : "", pool.backlog === null
+          ? (pool.backlog_max === null ? "-" : "\u2014 / " + pool.backlog_max)
+          : pool.backlog + " / " + opt(pool.backlog_max)],
         ["", poolRequestRate(pool)],
         ["", opt(pool.max_children)],
         ["", opt(pool.max_requests)],
@@ -1212,6 +1233,10 @@
         const td = row.children[index];
         if (index === 0) {
           updatePoolNameCell(td, pool);
+          return;
+        }
+        if (index === 1) {
+          updateTypeCell(td, pool);
           return;
         }
         setText(td, value);
