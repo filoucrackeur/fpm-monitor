@@ -108,7 +108,9 @@ jobs:
         include:
           - os: ubuntu-latest
             name: linux
-          - os: macos-15
+          # macos-15 (arm64) is often not acquired within GitHub's 15 minute
+          # queue limit; the installer only needs a macOS host, not an arm one.
+          - os: macos-15-intel
             name: macos
           - os: windows-latest
             name: windows
