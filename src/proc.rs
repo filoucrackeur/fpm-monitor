@@ -498,6 +498,7 @@ fn parse_state(stat: &str) -> char {
 }
 
 /// Fields of `/proc/[pid]/stat` used by the monitor.
+#[cfg(any(target_os = "linux", test))]
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Stat {
     pub state: char,
@@ -508,6 +509,7 @@ pub struct Stat {
     pub start: u64,
 }
 
+#[cfg(any(target_os = "linux", test))]
 impl Default for Stat {
     fn default() -> Self {
         Stat {
