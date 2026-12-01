@@ -50,6 +50,58 @@ Sprachen übersetzt.
   glibc-Builds für die übrigen sowie macOS und Windows. Keine Laufzeitabhängigkeit,
   keine passende libc-Version nötig (außer den dokumentierten glibc-Builds).
 
+## Screenshots
+
+Web-Dashboard (`--watch`), aufgenommen mit den Demodaten: `fpm-monitor --watch --mock --control`.
+
+**Überwachung** — Pools gruppiert unter dem Dienst, der sie ausführt (systemd-Unit, Befehl oder Container), Worker im Zustand D, Z oder T in Rot, mit der Zustandslegende.
+
+<p align="center">
+  <img src="docs/screenshots/web-monitoring.png" alt="fpm-monitor — Überwachung" width="800">
+</p>
+
+**Dienststeuerung** — Schaltflächen zum Starten, Stoppen, Neustarten und Neuladen je Dienst (`--control`); hier wurde die systemd-Unit gerade gestoppt.
+
+<p align="center">
+  <img src="docs/screenshots/web-services.png" alt="fpm-monitor — Dienststeuerung" width="800">
+</p>
+
+**Worker-Seite** — was ein Worker gerade tut: Zustand, Systemaufruf, die Datei oder der Socket, auf den er wartet, offene Dateien und sein letzter Slow-Log-Trace.
+
+<p align="center">
+  <img src="docs/screenshots/web-worker.png" alt="fpm-monitor — Worker-Seite" width="800">
+</p>
+
+**Logs** — Auswahl von Dienst, Pool und Logtyp, Suche in allen Logs und Filter nach HTTP-Status in den Zugriffslogs.
+
+<p align="center">
+  <img src="docs/screenshots/web-logs.png" alt="fpm-monitor — Logs" width="800">
+</p>
+
+**Diagramme** — Verlauf je Pool mit den Grenzlinien (max_children, Speicher).
+
+<p align="center">
+  <img src="docs/screenshots/web-graphs.png" alt="fpm-monitor — Diagramme" width="800">
+</p>
+
+**Konfigurationen** — Installationen je PHP-Version und die Direktiven jedes Pools, nach Dienst gruppiert.
+
+<p align="center">
+  <img src="docs/screenshots/web-configs.png" alt="fpm-monitor — Konfigurationen" width="800">
+</p>
+
+**PHP info** — das phpinfo() jedes Pools, ausgewählt aus einem nach Dienst gruppierten Menü.
+
+<p align="center">
+  <img src="docs/screenshots/web-phpinfo-menu.png" alt="fpm-monitor — PHP info" width="800">
+</p>
+
+**Dunkles Design** — folgt der Systemeinstellung und lässt sich in der Fußzeile umschalten.
+
+<p align="center">
+  <img src="docs/screenshots/web-dark.png" alt="fpm-monitor — Dunkles Design" width="800">
+</p>
+
 ## Anforderungen
 
 - **Rust 1.78+**, um aus dem Quellcode zu kompilieren (MSRV in der CI getestet).

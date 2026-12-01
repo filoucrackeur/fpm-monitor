@@ -88,6 +88,39 @@ pub(super) const LABELS: &Labels = &Labels {
     collection_error: "Lỗi thu thập:",
     cannot_reach: "Không thể kết nối tới fpm-monitor:",
     refresh: "làm mới",
+    service: "Dịch vụ",
+    svc_start: "Khởi động",
+    svc_stop: "Dừng",
+    svc_restart: "Khởi động lại",
+    svc_reload: "Tải lại",
+    svc_stopped: "đã dừng",
+    svc_command: "lệnh",
+    svc_none: "Không có dịch vụ",
+    svc_confirm: "{} dịch vụ {}?",
+    svc_failed: "Thao tác thất bại:",
+    svc_done: "Xong:",
+    svc_control_off: "Thao tác dịch vụ đang tắt: hãy chạy fpm-monitor với --control",
+    st_r: "đang chạy",
+    st_s: "đang ngủ (rảnh hoặc đang chờ)",
+    st_d: "chờ không thể ngắt (I/O đĩa)",
+    st_z: "zombie",
+    st_t: "đã tạm dừng",
+    worker: "Worker",
+    back: "Quay lại",
+    w_state: "Trạng thái",
+    w_uptime: "Thời gian hoạt động",
+    w_activity: "Hoạt động hiện tại",
+    w_open_files: "Tệp đang mở",
+    w_slow_trace: "Vết chậm gần nhất",
+    w_gone: "Worker này không còn tồn tại.",
+    w_limited: "Chế độ xem hạn chế: chạy fpm-monitor bằng root để xem worker đang chờ gì.",
+    search: "Tìm kiếm",
+    http_status: "Mã trạng thái HTTP",
+    lines_shown: "{} / {} dòng",
+    fullscreen: "Toàn màn hình",
+    exit_fullscreen: "Thoát toàn màn hình",
+    open_popup: "Mở trong cửa sổ",
+    move_graph: "Di chuyển (kéo hoặc dùng phím mũi tên)",
 };
 
 pub(super) const USAGE: &str = "\
@@ -109,6 +142,7 @@ Tùy chọn:
       --mock             Hiển thị dữ liệu demo (kiểm thử cục bộ)
       --watch            Khởi động giao diện web thay vì chế độ CLI
       --port <PORT>      Cổng của giao diện web (mặc định 8471)
+      --control          Cho phép thao tác dịch vụ (start, stop, restart, reload) từ giao diện web
   -h, --help             Hiển thị trợ giúp này
   -V, --version          Show the version
 

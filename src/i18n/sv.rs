@@ -88,6 +88,39 @@ pub(super) const LABELS: &Labels = &Labels {
     collection_error: "Insamlingsfel:",
     cannot_reach: "Kan inte nå fpm-monitor:",
     refresh: "uppdatering",
+    service: "Tjänst",
+    svc_start: "Starta",
+    svc_stop: "Stoppa",
+    svc_restart: "Starta om",
+    svc_reload: "Läs in igen",
+    svc_stopped: "stoppad",
+    svc_command: "kommando",
+    svc_none: "Ingen tjänst",
+    svc_confirm: "{} tjänsten {}?",
+    svc_failed: "Åtgärden misslyckades:",
+    svc_done: "Klart:",
+    svc_control_off: "Tjänståtgärder är inaktiverade: starta fpm-monitor med --control",
+    st_r: "körs",
+    st_s: "sover (ledig eller väntar)",
+    st_d: "oavbrytbar väntan (disk-I/O)",
+    st_z: "zombie",
+    st_t: "stoppad",
+    worker: "Worker",
+    back: "Tillbaka",
+    w_state: "Tillstånd",
+    w_uptime: "Drifttid",
+    w_activity: "Aktuell aktivitet",
+    w_open_files: "Öppna filer",
+    w_slow_trace: "Senaste långsamma spårning",
+    w_gone: "Den här workern finns inte längre.",
+    w_limited: "Begränsad vy: kör fpm-monitor som root för att se vad workern väntar på.",
+    search: "Sök",
+    http_status: "HTTP-status",
+    lines_shown: "{} / {} rader",
+    fullscreen: "Helskärm",
+    exit_fullscreen: "Avsluta helskärm",
+    open_popup: "Öppna i ett fönster",
+    move_graph: "Flytta (dra eller använd piltangenterna)",
 };
 
 pub(super) const USAGE: &str = "\
@@ -109,6 +142,7 @@ Alternativ:
       --mock             Visa demodata (lokalt test)
       --watch            Starta webbgränssnittet i stället för CLI-vyn
       --port <PORT>      Port för webbgränssnittet (standard 8471)
+      --control          Tillåt tjänståtgärder (start, stop, restart, reload) från webbgränssnittet
   -h, --help             Visa denna hjälp
   -V, --version          Show the version
 

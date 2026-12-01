@@ -88,6 +88,40 @@ pub(super) const LABELS: &Labels = &Labels {
     collection_error: "संग्रह त्रुटि:",
     cannot_reach: "fpm-monitor तक नहीं पहुँच सका:",
     refresh: "रिफ़्रेश",
+    service: "सेवा",
+    svc_start: "शुरू करें",
+    svc_stop: "रोकें",
+    svc_restart: "पुनः आरंभ करें",
+    svc_reload: "रीलोड करें",
+    svc_stopped: "रुकी हुई",
+    svc_command: "कमांड",
+    svc_none: "कोई सेवा नहीं",
+    svc_confirm: "सेवा {1}: {0}?",
+    svc_failed: "कार्रवाई विफल:",
+    svc_done: "पूर्ण:",
+    svc_control_off: "सेवा कार्रवाइयाँ अक्षम हैं: fpm-monitor को --control के साथ शुरू करें",
+    st_r: "चल रहा है",
+    st_s: "सो रहा है (निष्क्रिय या प्रतीक्षा में)",
+    st_d: "अबाधित प्रतीक्षा (डिस्क I/O)",
+    st_z: "ज़ॉम्बी",
+    st_t: "रुका हुआ",
+    worker: "Worker",
+    back: "वापस",
+    w_state: "स्थिति",
+    w_uptime: "चालू अवधि",
+    w_activity: "वर्तमान गतिविधि",
+    w_open_files: "खुली फ़ाइलें",
+    w_slow_trace: "अंतिम धीमा ट्रेस",
+    w_gone: "यह worker अब मौजूद नहीं है।",
+    w_limited:
+        "सीमित दृश्य: worker किसकी प्रतीक्षा कर रहा है यह देखने के लिए fpm-monitor को root के रूप में चलाएँ।",
+    search: "खोजें",
+    http_status: "HTTP स्थिति",
+    lines_shown: "{} / {} पंक्तियाँ",
+    fullscreen: "पूर्ण स्क्रीन",
+    exit_fullscreen: "पूर्ण स्क्रीन से बाहर निकलें",
+    open_popup: "विंडो में खोलें",
+    move_graph: "स्थानांतरित करें (खींचें या तीर कुंजियाँ)",
 };
 
 pub(super) const USAGE: &str = "\
@@ -109,6 +143,7 @@ fpm-monitor — PHP-FPM पूल मॉनिटर (fpm-monitor.c का Rust 
       --mock             डेमो डेटा दिखाएँ (स्थानीय परीक्षण)
       --watch            CLI दृश्य के बजाय वेब UI शुरू करें
       --port <PORT>      वेब UI पोर्ट (डिफ़ॉल्ट 8471)
+      --control          वेब UI से सेवा कार्रवाइयों (start, stop, restart, reload) की अनुमति दें
   -h, --help             यह सहायता दिखाएँ
   -V, --version          Show the version
 

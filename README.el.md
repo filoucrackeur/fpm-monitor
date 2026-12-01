@@ -54,6 +54,58 @@
   χρόνου εκτέλεσης, καμία έκδοση libc προς αντιστοίχιση (εκτός από τα
   τεκμηριωμένα builds glibc).
 
+## Στιγμιότυπα οθόνης
+
+Πίνακας ελέγχου web (`--watch`), με τα δεδομένα επίδειξης: `fpm-monitor --watch --mock --control`.
+
+**Παρακολούθηση** — pools ομαδοποιημένα κάτω από την υπηρεσία που τα εκτελεί (μονάδα systemd, εντολή ή container), workers σε κατάσταση D, Z ή T με κόκκινο, μαζί με το υπόμνημα καταστάσεων.
+
+<p align="center">
+  <img src="docs/screenshots/web-monitoring.png" alt="fpm-monitor — Παρακολούθηση" width="800">
+</p>
+
+**Έλεγχος υπηρεσιών** — κουμπιά εκκίνησης, διακοπής, επανεκκίνησης και επαναφόρτωσης για κάθε υπηρεσία (`--control`)· εδώ η μονάδα systemd μόλις σταμάτησε.
+
+<p align="center">
+  <img src="docs/screenshots/web-services.png" alt="fpm-monitor — Έλεγχος υπηρεσιών" width="800">
+</p>
+
+**Σελίδα worker** — τι κάνει ένας worker: κατάσταση, κλήση συστήματος, το αρχείο ή socket που περιμένει, ανοιχτά αρχεία και το τελευταίο ίχνος του αργού αρχείου καταγραφής.
+
+<p align="center">
+  <img src="docs/screenshots/web-worker.png" alt="fpm-monitor — Σελίδα worker" width="800">
+</p>
+
+**Αρχεία καταγραφής** — επιλογή υπηρεσίας, pool και τύπου αρχείου, αναζήτηση σε όλα τα αρχεία και φίλτρο κωδικού HTTP στα αρχεία πρόσβασης.
+
+<p align="center">
+  <img src="docs/screenshots/web-logs.png" alt="fpm-monitor — Αρχεία καταγραφής" width="800">
+</p>
+
+**Γραφήματα** — ιστορικό ανά pool με τις γραμμές ορίων (max_children, μνήμη).
+
+<p align="center">
+  <img src="docs/screenshots/web-graphs.png" alt="fpm-monitor — Γραφήματα" width="800">
+</p>
+
+**Ρυθμίσεις** — εγκαταστάσεις ανά έκδοση PHP και οι οδηγίες κάθε pool, ομαδοποιημένες ανά υπηρεσία.
+
+<p align="center">
+  <img src="docs/screenshots/web-configs.png" alt="fpm-monitor — Ρυθμίσεις" width="800">
+</p>
+
+**PHP info** — το phpinfo() κάθε pool, επιλεγμένο από μενού ομαδοποιημένο ανά υπηρεσία.
+
+<p align="center">
+  <img src="docs/screenshots/web-phpinfo-menu.png" alt="fpm-monitor — PHP info" width="800">
+</p>
+
+**Σκοτεινό θέμα** — ακολουθεί την προτίμηση του συστήματος και αλλάζει από το υποσέλιδο.
+
+<p align="center">
+  <img src="docs/screenshots/web-dark.png" alt="fpm-monitor — Σκοτεινό θέμα" width="800">
+</p>
+
 ## Απαιτήσεις
 
 - **Rust 1.78+** για μεταγλώττιση από τον πηγαίο κώδικα (MSRV δοκιμασμένη στο CI).

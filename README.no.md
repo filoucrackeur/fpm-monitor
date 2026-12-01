@@ -51,6 +51,58 @@ til 22 språk.
   kjøretidsavhengighet, ingen libc-versjon å matche (unntatt de dokumenterte
   glibc-byggene).
 
+## Skjermbilder
+
+Nettdashbord (`--watch`), tatt med demodataene: `fpm-monitor --watch --mock --control`.
+
+**Overvåking** — pooler gruppert under tjenesten som kjører dem (systemd-enhet, kommando eller container), workere i tilstand D, Z eller T i rødt, med tilstandsforklaringen.
+
+<p align="center">
+  <img src="docs/screenshots/web-monitoring.png" alt="fpm-monitor — Overvåking" width="800">
+</p>
+
+**Tjenestestyring** — knapper for å starte, stoppe, starte på nytt og laste inn på nytt for hver tjeneste (`--control`); her er systemd-enheten nettopp stoppet.
+
+<p align="center">
+  <img src="docs/screenshots/web-services.png" alt="fpm-monitor — Tjenestestyring" width="800">
+</p>
+
+**Worker-side** — hva en worker gjør: tilstand, systemkall, filen eller socketen den venter på, åpne filer og siste trege sporing.
+
+<p align="center">
+  <img src="docs/screenshots/web-worker.png" alt="fpm-monitor — Worker-side" width="800">
+</p>
+
+**Logger** — valg av tjeneste, pool og loggtype, søk i alle logger og filter på HTTP-status i tilgangslogger.
+
+<p align="center">
+  <img src="docs/screenshots/web-logs.png" alt="fpm-monitor — Logger" width="800">
+</p>
+
+**Grafer** — historikk per pool med grenselinjene (max_children, minne).
+
+<p align="center">
+  <img src="docs/screenshots/web-graphs.png" alt="fpm-monitor — Grafer" width="800">
+</p>
+
+**Konfigurasjoner** — installasjoner per PHP-versjon og direktivene for hver pool, gruppert per tjeneste.
+
+<p align="center">
+  <img src="docs/screenshots/web-configs.png" alt="fpm-monitor — Konfigurasjoner" width="800">
+</p>
+
+**PHP info** — phpinfo() for hver pool, valgt fra en meny gruppert per tjeneste.
+
+<p align="center">
+  <img src="docs/screenshots/web-phpinfo-menu.png" alt="fpm-monitor — PHP info" width="800">
+</p>
+
+**Mørkt tema** — følger systeminnstillingen og kan byttes fra bunnteksten.
+
+<p align="center">
+  <img src="docs/screenshots/web-dark.png" alt="fpm-monitor — Mørkt tema" width="800">
+</p>
+
 ## Krav
 
 - **Rust 1.78+** for å kompilere fra kildekode (MSRV testes i CI).

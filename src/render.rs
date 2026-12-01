@@ -1,5 +1,6 @@
 use crate::data::Row;
 use crate::i18n;
+use crate::service::Service;
 use crate::term::{pad, Color, Style};
 
 fn headers() -> Vec<String> {
@@ -15,6 +16,20 @@ fn headers() -> Vec<String> {
         "MAX_REQ".to_string(),
         l.mem.to_uppercase(),
     ]
+}
+
+/// `Option<&Service>::is_none_or(|s| s.running)`, usable with the MSRV.
+trait RunningOrUnknown {
+    fn is_none_or_running(&self) -> bool;
+}
+
+impl RunningOrUnknown for Option<&Service> {
+    fn is_none_or_running(&self) -> bool {
+        match self {
+            Some(service) => service.running,
+            None => true,
+        }
+    }
 }
 
 struct Cell {
@@ -36,9 +51,70 @@ impl Cell {
     }
 }
 
-pub fn render(rows: &[Row], masters: &[i32], verbose: bool, style: &Style) {
-    let table: Vec<Vec<Cell>> = rows.iter().map(|r| row_cells(r, style)).collect();
+/// One-line description of a service, shown above its pools:
+/// `php8.2-fpm.service · systemd · PID 4242`.
+pub fn service_title(service: Option<&Service>) -> String {
+    let l = i18n::l();
+    let Some(service) = service else {
+        return l.svc_none.to_string();
+    };
+    let mut parts = vec![service.name.clone()];
+    parts.push(match service.kind {
+        crate::service::Kind::Systemd => "systemd".to_string(),
+        crate::service::Kind::Command => l.svc_command.to_string(),
+    });
+    if let Some(parent) = service.parent.as_deref().filter(|p| *p != "systemd") {
+        parts.push(parent.to_string());
+    }
+    match service.pid {
+        Some(pid) => parts.push(format!("PID {pid}")),
+        None => parts.push(l.svc_stopped.to_string()),
+    }
+    parts.join(" · ")
+}
+
+/// Name of a pool under its service: the real pool name, with its PHP version
+/// only when the service does not already run that version.
+pub fn pool_label(row: &Row, services: &[Service]) -> String {
+    let service = row
+        .service
+        .as_ref()
+        .and_then(|id| services.iter().find(|s| &s.id == id));
+    match &row.version {
+        Some(version) if service.and_then(|s| s.version.as_ref()) != Some(version) => {
+            format!("{} ({version})", row.pool)
+        }
+        _ => row.pool.clone(),
+    }
+}
+
+/// Index of the row starting each service group, with that service.
+/// Rows arrive sorted by service.
+pub fn groups<'a>(rows: &[Row], services: &'a [Service]) -> Vec<(usize, Option<&'a Service>)> {
+    let mut out: Vec<(usize, Option<&'a Service>)> = Vec::new();
+    let mut previous: Option<&Option<String>> = None;
+    for (i, row) in rows.iter().enumerate() {
+        if previous != Some(&row.service) {
+            let service = row
+                .service
+                .as_ref()
+                .and_then(|id| services.iter().find(|s| &s.id == id));
+            out.push((i, service));
+            previous = Some(&row.service);
+        }
+    }
+    out
+}
+
+pub fn render(rows: &[Row], masters: &[i32], services: &[Service], verbose: bool, style: &Style) {
+    let table: Vec<Vec<Cell>> = rows
+        .iter()
+        .map(|r| row_cells(r, &pool_label(r, services), style))
+        .collect();
     let widths = column_widths(&table);
+    let starts = groups(rows, services);
+    // A single anonymous group is the historical flat table.
+    let grouped = !services.is_empty();
 
     let header: Vec<String> = headers()
         .iter()
@@ -51,6 +127,14 @@ pub fn render(rows: &[Row], masters: &[i32], verbose: bool, style: &Style) {
     println!("{}", style.paint(&"─".repeat(total), Color::Blue));
 
     for (i, row) in rows.iter().enumerate() {
+        if grouped {
+            if let Some((_, service)) = starts.iter().find(|(start, _)| *start == i) {
+                let running = service.is_none_or_running();
+                let title = format!("▸ {}", service_title(*service));
+                let color = if running { Color::Blue } else { Color::Red };
+                println!("{}", style.paint_bold(&title, color));
+            }
+        }
         let line: Vec<String> = table[i]
             .iter()
             .enumerate()
@@ -65,7 +149,7 @@ pub fn render(rows: &[Row], masters: &[i32], verbose: bool, style: &Style) {
     print_legend(style);
 }
 
-fn row_cells(row: &Row, style: &Style) -> Vec<Cell> {
+fn row_cells(row: &Row, label: &str, style: &Style) -> Vec<Cell> {
     let cfg = row.cfg.as_ref();
     let max_children = cfg.and_then(|c| c.max_children);
     let max_requests = cfg.and_then(|c| c.max_requests);
@@ -96,10 +180,7 @@ fn row_cells(row: &Row, style: &Style) -> Vec<Cell> {
         _ => "-".to_string(),
     };
 
-    let name = match &row.version {
-        Some(version) => format!("{} ({version})", row.name),
-        None => row.name.clone(),
-    };
+    let name = format!("  {label}");
     vec![
         Cell::new(style, &name, Some(Color::White), true),
         Cell::new(style, pm.unwrap_or("?"), Some(type_color(pm)), false),
@@ -230,7 +311,7 @@ fn print_workers(row: &Row, verbose: bool, style: &Style) {
                 "-".to_string()
             };
             println!(
-                "   {branch} pid={:<7} state={} rss={}",
+                "     {branch} pid={:<7} state={} rss={}",
                 w.pid,
                 style.paint(&w.state.to_string(), state_color),
                 style.paint(&rss, Color::White),
@@ -246,12 +327,13 @@ fn print_summary(rows: &[Row], masters: &[i32], style: &Style) {
     let idle: usize = rows.iter().map(|r| r.idle).sum();
     let backlog: u32 = rows.iter().filter_map(|r| r.backlog).sum();
 
-    let max_children: Option<u32> = rows
+    // The totals are compared with the capacity of all the pools together.
+    let capacity: u32 = rows
         .iter()
         .filter_map(|r| r.cfg.as_ref())
         .filter_map(|c| c.max_children)
-        .max();
-    let load = load_color(running, max_children);
+        .sum();
+    let load = load_color(running, Some(capacity).filter(|c| *c > 0));
     let idle_c = if idle > 0 { Color::Green } else { Color::White };
     let backlog_c = if backlog > 0 {
         Color::Red
@@ -331,6 +413,38 @@ mod tests {
         assert_eq!(type_color(Some("ondemand")), Color::White);
         assert_eq!(type_color(Some("unknown")), Color::White);
         assert_eq!(type_color(None), Color::White);
+    }
+
+    #[test]
+    fn rows_are_grouped_under_their_service() {
+        let cfg = crate::data::mock_config();
+        let rows = crate::data::mock_rows(&cfg);
+        let services = crate::service::Registry::mock().update(&[]);
+        let starts = groups(&rows, &services);
+        assert_eq!(starts.len(), 2);
+        assert_eq!(starts[0].0, 0);
+        assert_eq!(starts[1].0, 2);
+        assert_eq!(
+            service_title(starts[0].1),
+            "php-fpm8.3 · command · tini · PID 4243"
+        );
+        assert_eq!(
+            service_title(starts[1].1),
+            "php8.2-fpm.service · systemd · PID 4242"
+        );
+        assert_eq!(service_title(None), "No service");
+        let mut stopped = services[1].clone();
+        stopped.pid = None;
+        stopped.running = false;
+        assert!(service_title(Some(&stopped)).ends_with("stopped"));
+        assert!(Some(&services[0]).is_none_or_running());
+        assert!(!Some(&stopped).is_none_or_running());
+        // The version is not repeated under a service that already runs it.
+        assert_eq!(pool_label(&rows[0], &services), "api");
+        assert_eq!(pool_label(&rows[0], &[]), "api (8.3)");
+        let mut other = crate::data::mock_rows(&cfg);
+        other[3].version = Some("8.4".to_string());
+        assert_eq!(pool_label(&other[3], &services), "www (8.4)");
     }
 
     #[test]

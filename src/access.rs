@@ -96,20 +96,50 @@ pub fn filter_config(cfg: Config, allowed: &Option<HashSet<String>>) -> Config {
 
 /// Keeps only the scanned pools of the allowed identity.
 ///
-/// Master PIDs are hidden for a non-root user: they cannot be safely mapped to
-/// a single pool, and exposing them would leak information about other pools.
-pub fn filter_scan(scan: ScanResult, allowed: &Option<HashSet<String>>) -> ScanResult {
+/// A pool is visible when its workers run as the launcher (`uid`). When the
+/// platform does not tell who owns the workers, the pool name must be one the
+/// configuration attributes to the launcher.
+///
+/// A master is only kept when it reveals nothing more: it runs as the
+/// launcher, or every pool it manages is visible anyway. Otherwise its PID
+/// (and the service behind it) stays hidden, and the pools lose their link to
+/// it.
+pub fn filter_scan(
+    scan: ScanResult,
+    allowed: &Option<HashSet<String>>,
+    uid: Option<u32>,
+) -> ScanResult {
     let Some(allowed) = allowed else {
         return scan;
     };
+    let visible = |pool: &crate::proc::PoolScan| match pool.uid {
+        Some(owner) => Some(owner) == uid,
+        None => allowed.contains(&pool.name),
+    };
+    let master_info: Vec<_> = scan
+        .master_info
+        .into_iter()
+        .filter(|m| {
+            let mut pools = scan.pools.iter().filter(|p| p.master == Some(m.pid));
+            let own = m.uid.is_some() && m.uid == uid;
+            own || (pools.clone().next().is_some() && pools.all(visible))
+        })
+        .collect();
+    let masters: Vec<i32> = master_info.iter().map(|m| m.pid).collect();
     ScanResult {
         pools: scan
             .pools
             .into_iter()
-            .filter(|pool| allowed.contains(&pool.name))
+            .filter(visible)
+            .map(|mut pool| {
+                if pool.master.is_some_and(|pid| !masters.contains(&pid)) {
+                    pool.master = None;
+                }
+                pool
+            })
             .collect(),
-        masters: Vec::new(),
-        master_info: Vec::new(),
+        masters,
+        master_info,
     }
 }
 
@@ -230,25 +260,98 @@ mod tests {
                 crate::proc::PoolScan {
                     name: "www".into(),
                     version: None,
+                    master: Some(42),
+                    uid: None,
                     workers: vec![Worker {
                         pid: 1,
                         state: 'S',
                         rss_kb: 1,
+                        ..Default::default()
                     }],
                 },
+                // Same master, somebody else's pool: the master stays hidden.
                 crate::proc::PoolScan {
                     name: "api".into(),
-                    version: None,
-                    workers: Vec::new(),
+                    master: Some(42),
+                    ..Default::default()
                 },
             ],
             masters: vec![42],
-            master_info: Vec::new(),
+            master_info: vec![crate::proc::MasterInfo {
+                pid: 42,
+                uid: Some(0),
+                ..Default::default()
+            }],
         };
-        let scan = filter_scan(scan, &Some(allowed));
+        let scan = filter_scan(scan, &Some(allowed), Some(1000));
         assert_eq!(scan.pools.len(), 1);
         assert_eq!(scan.pools[0].name, "www");
         assert!(scan.masters.is_empty());
+        assert!(scan.master_info.is_empty());
+        // The pool no longer points at a master the user must not see.
+        assert_eq!(scan.pools[0].master, None);
+    }
+
+    fn owned_pool(name: &str, master: i32, uid: u32) -> crate::proc::PoolScan {
+        crate::proc::PoolScan {
+            name: name.into(),
+            master: Some(master),
+            uid: Some(uid),
+            ..Default::default()
+        }
+    }
+
+    fn owned_master(pid: i32, uid: u32) -> crate::proc::MasterInfo {
+        crate::proc::MasterInfo {
+            pid,
+            uid: Some(uid),
+            ..Default::default()
+        }
+    }
+
+    #[test]
+    fn restricted_user_keeps_their_own_master() {
+        let scan = ScanResult {
+            pools: vec![owned_pool("www", 42, 1000)],
+            masters: vec![42, 43],
+            master_info: vec![owned_master(42, 1000), owned_master(43, 0)],
+        };
+        let allowed = Some(["www".to_string()].into_iter().collect());
+        let scan = filter_scan(scan, &allowed, Some(1000));
+        assert_eq!(scan.masters, vec![42]);
+        assert_eq!(scan.pools[0].master, Some(42));
+    }
+
+    #[test]
+    fn worker_owner_decides_not_the_pool_name() {
+        // A container started by root whose only pool runs as the launcher,
+        // without any configuration file on the host: the pool is theirs, and
+        // so is the view of its master.
+        // Another master runs a pool with an allowed *name* as someone else.
+        let scan = ScanResult {
+            pools: vec![
+                owned_pool("www", 42, 1000),
+                owned_pool("www", 50, 33),
+                owned_pool("mine", 60, 1000),
+                owned_pool("theirs", 60, 33),
+            ],
+            masters: vec![42, 50, 60],
+            master_info: vec![
+                owned_master(42, 0),
+                owned_master(50, 0),
+                owned_master(60, 0),
+            ],
+        };
+        let allowed = Some(["www".to_string()].into_iter().collect());
+        let scan = filter_scan(scan, &allowed, Some(1000));
+        let seen: Vec<(&str, Option<i32>)> = scan
+            .pools
+            .iter()
+            .map(|p| (p.name.as_str(), p.master))
+            .collect();
+        // Master 60 also runs somebody else's pool: it stays hidden.
+        assert_eq!(seen, vec![("www", Some(42)), ("mine", None)]);
+        assert_eq!(scan.masters, vec![42]);
     }
 
     #[test]
@@ -260,14 +363,13 @@ mod tests {
         let scan = ScanResult {
             pools: vec![crate::proc::PoolScan {
                 name: "api".into(),
-                version: None,
-                workers: Vec::new(),
+                ..Default::default()
             }],
             masters: vec![42],
             master_info: Vec::new(),
         };
         assert!(filter_config(cfg.clone(), &None).pools.contains_key("api"));
-        let kept = filter_scan(scan, &None);
+        let kept = filter_scan(scan, &None, Some(0));
         assert_eq!(kept.pools.len(), 1);
         assert_eq!(kept.masters, vec![42]);
     }

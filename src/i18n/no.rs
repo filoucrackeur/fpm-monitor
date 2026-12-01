@@ -88,6 +88,39 @@ pub(super) const LABELS: &Labels = &Labels {
     collection_error: "Innsamlingsfeil:",
     cannot_reach: "Kan ikke nå fpm-monitor:",
     refresh: "oppdatering",
+    service: "Tjeneste",
+    svc_start: "Start",
+    svc_stop: "Stopp",
+    svc_restart: "Start på nytt",
+    svc_reload: "Last inn på nytt",
+    svc_stopped: "stoppet",
+    svc_command: "kommando",
+    svc_none: "Ingen tjeneste",
+    svc_confirm: "{} tjenesten {}?",
+    svc_failed: "Handlingen mislyktes:",
+    svc_done: "Ferdig:",
+    svc_control_off: "Tjenestehandlinger er deaktivert: start fpm-monitor med --control",
+    st_r: "kjører",
+    st_s: "sover (ledig eller venter)",
+    st_d: "uavbrytbar venting (disk-I/O)",
+    st_z: "zombie",
+    st_t: "stanset",
+    worker: "Worker",
+    back: "Tilbake",
+    w_state: "Tilstand",
+    w_uptime: "Oppetid",
+    w_activity: "Gjeldende aktivitet",
+    w_open_files: "Åpne filer",
+    w_slow_trace: "Siste trege sporing",
+    w_gone: "Denne workeren finnes ikke lenger.",
+    w_limited: "Begrenset visning: kjør fpm-monitor som root for å se hva workeren venter på.",
+    search: "Søk",
+    http_status: "HTTP-status",
+    lines_shown: "{} / {} linjer",
+    fullscreen: "Fullskjerm",
+    exit_fullscreen: "Avslutt fullskjerm",
+    open_popup: "Åpne i et vindu",
+    move_graph: "Flytt (dra eller bruk piltastene)",
 };
 
 pub(super) const USAGE: &str = "\
@@ -109,6 +142,7 @@ Alternativer:
       --mock             Vis demodata (lokal test)
       --watch            Start nettgrensesnittet i stedet for CLI-visningen
       --port <PORT>      Port for nettgrensesnittet (standard 8471)
+      --control          Tillat tjenestehandlinger (start, stop, restart, reload) fra nettgrensesnittet
   -h, --help             Vis denne hjelpen
   -V, --version          Show the version
 

@@ -51,6 +51,58 @@ Windows**, över **18 målarkitekturer**. Gränssnittet finns på 22 språk
   glibc-byggen för resten, plus macOS och Windows. Inga körtidsberoenden, ingen
   libc-version att matcha (förutom de dokumenterade glibc-byggena).
 
+## Skärmbilder
+
+Webbinstrumentpanel (`--watch`), tagen med demodata: `fpm-monitor --watch --mock --control`.
+
+**Övervakning** — pooler grupperade under tjänsten som kör dem (systemd-enhet, kommando eller container), workers i tillstånd D, Z eller T i rött, med tillståndsförklaringen.
+
+<p align="center">
+  <img src="docs/screenshots/web-monitoring.png" alt="fpm-monitor — Övervakning" width="800">
+</p>
+
+**Tjänststyrning** — knappar för att starta, stoppa, starta om och läsa in igen för varje tjänst (`--control`); här har systemd-enheten just stoppats.
+
+<p align="center">
+  <img src="docs/screenshots/web-services.png" alt="fpm-monitor — Tjänststyrning" width="800">
+</p>
+
+**Worker-sida** — vad en worker gör: tillstånd, systemanrop, filen eller socketen den väntar på, öppna filer och dess senaste långsamma spårning.
+
+<p align="center">
+  <img src="docs/screenshots/web-worker.png" alt="fpm-monitor — Worker-sida" width="800">
+</p>
+
+**Loggar** — val av tjänst, pool och loggtyp, sökning i alla loggar och filter på HTTP-status i åtkomstloggar.
+
+<p align="center">
+  <img src="docs/screenshots/web-logs.png" alt="fpm-monitor — Loggar" width="800">
+</p>
+
+**Diagram** — historik per pool med gränslinjerna (max_children, minne).
+
+<p align="center">
+  <img src="docs/screenshots/web-graphs.png" alt="fpm-monitor — Diagram" width="800">
+</p>
+
+**Konfigurationer** — installationer per PHP-version och direktiven för varje pool, grupperade per tjänst.
+
+<p align="center">
+  <img src="docs/screenshots/web-configs.png" alt="fpm-monitor — Konfigurationer" width="800">
+</p>
+
+**PHP info** — phpinfo() för varje pool, vald i en meny grupperad per tjänst.
+
+<p align="center">
+  <img src="docs/screenshots/web-phpinfo-menu.png" alt="fpm-monitor — PHP info" width="800">
+</p>
+
+**Mörkt tema** — följer systeminställningen och kan bytas från sidfoten.
+
+<p align="center">
+  <img src="docs/screenshots/web-dark.png" alt="fpm-monitor — Mörkt tema" width="800">
+</p>
+
 ## Krav
 
 - **Rust 1.78+** för att kompilera från källkoden (MSRV testas i CI).

@@ -47,6 +47,58 @@ tiếng Anh) qua `--lang`, và tài liệu này được dịch sang 22 ngôn ng
   bản dựng glibc cho các kiến trúc còn lại, cùng với macOS và Windows. Không phụ
   thuộc lúc chạy, không cần khớp phiên bản libc (trừ các bản dựng glibc được ghi chú).
 
+## Ảnh chụp màn hình
+
+Bảng điều khiển web (`--watch`), chụp với dữ liệu demo: `fpm-monitor --watch --mock --control`.
+
+**Giám sát** — các pool được nhóm theo dịch vụ chạy chúng (unit systemd, lệnh hoặc container), worker ở trạng thái D, Z hoặc T hiển thị màu đỏ, kèm chú giải trạng thái.
+
+<p align="center">
+  <img src="docs/screenshots/web-monitoring.png" alt="fpm-monitor — Giám sát" width="800">
+</p>
+
+**Điều khiển dịch vụ** — nút khởi động, dừng, khởi động lại và tải lại cho từng dịch vụ (`--control`); ở đây unit systemd vừa được dừng.
+
+<p align="center">
+  <img src="docs/screenshots/web-services.png" alt="fpm-monitor — Điều khiển dịch vụ" width="800">
+</p>
+
+**Trang worker** — worker đang làm gì: trạng thái, lời gọi hệ thống, tệp hoặc socket đang chờ, các tệp đang mở và vết slow log gần nhất.
+
+<p align="center">
+  <img src="docs/screenshots/web-worker.png" alt="fpm-monitor — Trang worker" width="800">
+</p>
+
+**Nhật ký** — chọn dịch vụ, pool và loại nhật ký, tìm kiếm trong mọi nhật ký và lọc theo mã HTTP trong nhật ký truy cập.
+
+<p align="center">
+  <img src="docs/screenshots/web-logs.png" alt="fpm-monitor — Nhật ký" width="800">
+</p>
+
+**Biểu đồ** — lịch sử theo từng pool với các đường giới hạn (max_children, bộ nhớ).
+
+<p align="center">
+  <img src="docs/screenshots/web-graphs.png" alt="fpm-monitor — Biểu đồ" width="800">
+</p>
+
+**Cấu hình** — các bản cài đặt theo phiên bản PHP và chỉ thị của từng pool, nhóm theo dịch vụ.
+
+<p align="center">
+  <img src="docs/screenshots/web-configs.png" alt="fpm-monitor — Cấu hình" width="800">
+</p>
+
+**PHP info** — phpinfo() của từng pool, chọn từ menu nhóm theo dịch vụ.
+
+<p align="center">
+  <img src="docs/screenshots/web-phpinfo-menu.png" alt="fpm-monitor — PHP info" width="800">
+</p>
+
+**Giao diện tối** — theo tùy chọn của hệ thống và có thể chuyển ở chân trang.
+
+<p align="center">
+  <img src="docs/screenshots/web-dark.png" alt="fpm-monitor — Giao diện tối" width="800">
+</p>
+
 ## Yêu cầu
 
 - **Rust 1.78+** để biên dịch từ mã nguồn (MSRV được kiểm tra trong CI).

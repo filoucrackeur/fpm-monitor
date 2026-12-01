@@ -88,6 +88,39 @@ pub(super) const LABELS: &Labels = &Labels {
     collection_error: "ข้อผิดพลาดในการเก็บข้อมูล:",
     cannot_reach: "ไม่สามารถเชื่อมต่อ fpm-monitor:",
     refresh: "รีเฟรช",
+    service: "บริการ",
+    svc_start: "เริ่ม",
+    svc_stop: "หยุด",
+    svc_restart: "เริ่มใหม่",
+    svc_reload: "โหลดใหม่",
+    svc_stopped: "หยุดอยู่",
+    svc_command: "คำสั่ง",
+    svc_none: "ไม่มีบริการ",
+    svc_confirm: "{}บริการ {} หรือไม่?",
+    svc_failed: "การดำเนินการล้มเหลว:",
+    svc_done: "เสร็จสิ้น:",
+    svc_control_off: "การสั่งงานบริการถูกปิดอยู่: เริ่ม fpm-monitor ด้วย --control",
+    st_r: "กำลังทำงาน",
+    st_s: "พัก (ว่างหรือกำลังรอ)",
+    st_d: "รอแบบขัดจังหวะไม่ได้ (ดิสก์ I/O)",
+    st_z: "ซอมบี้",
+    st_t: "ถูกหยุด",
+    worker: "Worker",
+    back: "ย้อนกลับ",
+    w_state: "สถานะ",
+    w_uptime: "เวลาทำงาน",
+    w_activity: "กิจกรรมปัจจุบัน",
+    w_open_files: "ไฟล์ที่เปิดอยู่",
+    w_slow_trace: "สโลว์เทรซล่าสุด",
+    w_gone: "worker นี้ไม่มีอยู่แล้ว",
+    w_limited: "มุมมองจำกัด: รัน fpm-monitor ด้วยสิทธิ์ root เพื่อดูว่า worker กำลังรออะไร",
+    search: "ค้นหา",
+    http_status: "รหัสสถานะ HTTP",
+    lines_shown: "{} / {} บรรทัด",
+    fullscreen: "เต็มหน้าจอ",
+    exit_fullscreen: "ออกจากโหมดเต็มหน้าจอ",
+    open_popup: "เปิดในหน้าต่างใหม่",
+    move_graph: "ย้าย (ลาก หรือใช้ปุ่มลูกศร)",
 };
 
 pub(super) const USAGE: &str = "\
@@ -109,6 +142,7 @@ fpm-monitor — โปรแกรมตรวจสอบพูล PHP-FPM (พ
       --mock              แสดงข้อมูลตัวอย่าง (ทดสอบในเครื่อง)
       --watch            เริ่มเว็บ UI แทนมุมมอง CLI
       --port <PORT>      พอร์ตของเว็บ UI (ค่าเริ่มต้น 8471)
+      --control          อนุญาตการสั่งงานบริการ (start, stop, restart, reload) จากเว็บ UI
   -h, --help              แสดงความช่วยเหลือนี้
   -V, --version          Show the version
 

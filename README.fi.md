@@ -54,6 +54,58 @@ englanti) `--lang`-valitsimella, ja tämä dokumentaatio on käännetty 22 kiele
   ajonaikaisia riippuvuuksia eikä libc-versiota, joka pitäisi sovittaa (lukuun
   ottamatta dokumentoituja glibc-koonnoksia).
 
+## Kuvakaappaukset
+
+Verkkokojelauta (`--watch`), otettu esittelytiedoilla: `fpm-monitor --watch --mock --control`.
+
+**Valvonta** — poolit ryhmiteltyinä niitä ajavan palvelun alle (systemd-yksikkö, komento tai kontti), tiloissa D, Z tai T olevat workerit punaisella, tilaselitteen kanssa.
+
+<p align="center">
+  <img src="docs/screenshots/web-monitoring.png" alt="fpm-monitor — Valvonta" width="800">
+</p>
+
+**Palveluiden hallinta** — käynnistä-, pysäytä-, käynnistä uudelleen- ja lataa uudelleen -painikkeet jokaiselle palvelulle (`--control`); tässä systemd-yksikkö on juuri pysäytetty.
+
+<p align="center">
+  <img src="docs/screenshots/web-services.png" alt="fpm-monitor — Palveluiden hallinta" width="800">
+</p>
+
+**Workerin sivu** — mitä worker tekee: tila, järjestelmäkutsu, tiedosto tai socket, jota se odottaa, avoimet tiedostot ja viimeisin hitaan lokin jäljitys.
+
+<p align="center">
+  <img src="docs/screenshots/web-worker.png" alt="fpm-monitor — Workerin sivu" width="800">
+</p>
+
+**Lokit** — palvelun, poolin ja lokityypin valinta, haku kaikista lokeista ja HTTP-tilakoodin suodatin pääsylokeissa.
+
+<p align="center">
+  <img src="docs/screenshots/web-logs.png" alt="fpm-monitor — Lokit" width="800">
+</p>
+
+**Kaaviot** — pool-kohtainen historia rajaviivoineen (max_children, muisti).
+
+<p align="center">
+  <img src="docs/screenshots/web-graphs.png" alt="fpm-monitor — Kaaviot" width="800">
+</p>
+
+**Konfiguraatiot** — asennukset PHP-versioittain ja kunkin poolin direktiivit palveluittain ryhmiteltyinä.
+
+<p align="center">
+  <img src="docs/screenshots/web-configs.png" alt="fpm-monitor — Konfiguraatiot" width="800">
+</p>
+
+**PHP info** — kunkin poolin phpinfo(), valittuna palveluittain ryhmitellystä valikosta.
+
+<p align="center">
+  <img src="docs/screenshots/web-phpinfo-menu.png" alt="fpm-monitor — PHP info" width="800">
+</p>
+
+**Tumma teema** — noudattaa järjestelmän asetusta ja vaihdetaan alatunnisteesta.
+
+<p align="center">
+  <img src="docs/screenshots/web-dark.png" alt="fpm-monitor — Tumma teema" width="800">
+</p>
+
 ## Vaatimukset
 
 - **Rust 1.78+** lähdekoodista kääntämiseen (MSRV testataan CI:ssä).

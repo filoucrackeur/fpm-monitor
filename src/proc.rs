@@ -3,28 +3,49 @@ use std::io;
 #[cfg(target_os = "linux")]
 use std::fs;
 
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, Default)]
 pub struct Worker {
     pub pid: i32,
     pub state: char,
     pub rss_kb: i64,
+    /// Process start time in clock ticks since boot: with the PID, it
+    /// identifies a worker even when the PID is reused.
+    pub start: u64,
 }
 
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, Default)]
 pub struct PoolScan {
     pub name: String,
     /// PHP version of the master owning these workers, when identifiable.
     pub version: Option<String>,
+    /// PID of the master these workers belong to.
+    pub master: Option<i32>,
+    /// User the workers run as, when the platform tells.
+    pub uid: Option<u32>,
     pub workers: Vec<Worker>,
 }
 
-/// Details about a PHP-FPM master process (one per installed version).
-#[derive(Debug, Clone)]
+/// Details about a PHP-FPM master process (one per running service).
+#[derive(Debug, Clone, Default)]
 pub struct MasterInfo {
     pub pid: i32,
     /// Configuration path found in the process title (`master process (...)`).
     pub config: Option<String>,
     pub version: Option<String>,
+    /// Executable path, when readable.
+    pub exe: Option<String>,
+    /// systemd unit owning the master (from its cgroup), when it is
+    /// supervised by systemd in this PID namespace.
+    pub unit: Option<String>,
+    /// The unit belongs to a `systemd --user` manager.
+    pub user_unit: bool,
+    /// Command name of the parent process (`systemd`, `tini`, `supervisord`…).
+    pub parent: Option<String>,
+    /// PID as seen inside its own PID namespace, when the master runs in a
+    /// nested namespace (a container observed from the host).
+    pub nspid: Option<i32>,
+    /// Owner of the master process.
+    pub uid: Option<u32>,
 }
 
 pub struct ScanResult {
@@ -159,7 +180,7 @@ mod mem_tests {
 /// The master is excluded from the worker count but recorded.
 #[cfg(target_os = "linux")]
 pub fn scan() -> io::Result<ScanResult> {
-    let mut found: Vec<(i32, String, Option<i32>)> = Vec::new();
+    let mut found: Vec<(i32, String, Stat)> = Vec::new();
 
     for e in fs::read_dir("/proc")? {
         let e = e?;
@@ -171,55 +192,64 @@ pub fn scan() -> io::Result<ScanResult> {
             continue;
         };
         if cmd.contains("php-fpm:") {
-            found.push((pid, cmd, get_ppid(pid)));
+            let stat = fs::read_to_string(format!("/proc/{pid}/stat"))
+                .ok()
+                .and_then(|s| parse_stat(&s))
+                .unwrap_or_default();
+            found.push((pid, cmd, stat));
         }
     }
 
     let mut master_info: Vec<MasterInfo> = Vec::new();
-    for (pid, cmd, _) in &found {
+    for (pid, cmd, stat) in &found {
         if !cmd.contains("master process") {
             continue;
         }
-        let exe = fs::read_link(format!("/proc/{pid}/exe"))
-            .ok()
-            .map(|p| p.to_string_lossy().into_owned());
-        master_info.push(MasterInfo {
-            pid: *pid,
-            config: config_from_command(cmd),
-            version: version_for(cmd, exe.as_deref()),
-        });
+        master_info.push(master_details(*pid, cmd, stat));
     }
 
     let mut pools: Vec<PoolScan> = Vec::new();
-    for (pid, cmd, ppid) in &found {
+    for (pid, cmd, stat) in &found {
         if cmd.contains("master process") {
             continue;
         }
         let Some(name) = pool_name(cmd) else {
             continue;
         };
-        let version = ppid
-            .and_then(|parent| master_info.iter().find(|m| m.pid == parent))
-            .and_then(|m| m.version.clone());
+        let owner = master_info.iter().find(|m| m.pid == stat.ppid);
+        let master = owner.map(|m| m.pid);
+        let version = owner.and_then(|m| m.version.clone());
+        let status = fs::read_to_string(format!("/proc/{pid}/status")).unwrap_or_default();
         let worker = Worker {
             pid: *pid,
-            state: get_state(*pid),
-            rss_kb: get_rss_kb(*pid),
+            state: stat.state,
+            rss_kb: parse_rss_kb(&status),
+            start: stat.start,
         };
         match pools
             .iter_mut()
-            .find(|p| p.name == name && p.version == version)
+            .find(|p| p.name == name && p.master == master && p.version == version)
         {
             Some(p) => p.workers.push(worker),
             None => pools.push(PoolScan {
                 name,
                 version,
+                master,
+                uid: parse_status_uid(&status),
                 workers: vec![worker],
             }),
         }
     }
 
-    pools.sort_by(|a, b| a.name.cmp(&b.name).then_with(|| a.version.cmp(&b.version)));
+    for pool in &mut pools {
+        pool.workers.sort_by_key(|w| w.pid);
+    }
+    pools.sort_by(|a, b| {
+        a.name
+            .cmp(&b.name)
+            .then_with(|| a.version.cmp(&b.version))
+            .then_with(|| a.master.cmp(&b.master))
+    });
     master_info.sort_by_key(|m| m.pid);
     let masters = master_info.iter().map(|m| m.pid).collect();
     Ok(ScanResult {
@@ -227,6 +257,113 @@ pub fn scan() -> io::Result<ScanResult> {
         masters,
         master_info,
     })
+}
+
+/// Everything needed to tell which service runs a master: its executable,
+/// its owner, its PID namespace, its parent and its systemd unit.
+#[cfg(target_os = "linux")]
+fn master_details(pid: i32, cmd: &str, stat: &Stat) -> MasterInfo {
+    let exe = fs::read_link(format!("/proc/{pid}/exe")).ok().map(|p| {
+        let path = p.to_string_lossy().into_owned();
+        path.strip_suffix(" (deleted)").unwrap_or(&path).to_string()
+    });
+    let status = fs::read_to_string(format!("/proc/{pid}/status")).unwrap_or_default();
+    let nspid = parse_nspid(&status);
+    let parent = fs::read_to_string(format!("/proc/{}/comm", stat.ppid))
+        .ok()
+        .map(|s| s.trim().to_string())
+        .filter(|s| !s.is_empty());
+    // A unit is only trusted when systemd itself is the parent, in our own PID
+    // namespace: a container started by `docker.service` must never be
+    // mistaken for that unit.
+    let supervised = nspid.is_none() && parent.as_deref() == Some("systemd");
+    let unit = if supervised {
+        fs::read_to_string(format!("/proc/{pid}/cgroup"))
+            .ok()
+            .and_then(|text| parse_cgroup_unit(&text))
+    } else {
+        None
+    };
+    MasterInfo {
+        pid,
+        config: config_from_command(cmd),
+        version: version_for(cmd, exe.as_deref()),
+        exe,
+        user_unit: unit.as_ref().is_some_and(|(_, user)| *user),
+        unit: unit.map(|(name, _)| name),
+        parent,
+        nspid,
+        uid: parse_status_uid(&status),
+    }
+}
+
+/// True while `pid` is still a PHP-FPM master: checked right before a signal
+/// is sent, so a recycled PID is never signalled.
+#[cfg(target_os = "linux")]
+pub fn is_master(pid: i32) -> bool {
+    read_first_arg(pid).is_some_and(|cmd| cmd.contains("php-fpm: master process"))
+}
+
+/// systemd unit of a process, from the content of `/proc/[pid]/cgroup`.
+///
+/// Returns the unit name and whether it belongs to a user manager. A process
+/// inside a `.scope` (login session, container) is not a service.
+#[cfg(any(target_os = "linux", test))]
+fn parse_cgroup_unit(text: &str) -> Option<(String, bool)> {
+    let path = text
+        .lines()
+        .filter_map(|line| {
+            let mut parts = line.splitn(3, ':');
+            let _id = parts.next()?;
+            let controllers = parts.next()?;
+            let path = parts.next()?;
+            // cgroup v2 (`0::/…`) or the v1 hierarchy named after systemd.
+            (controllers.is_empty() || controllers == "name=systemd").then_some(path)
+        })
+        .next()?;
+    let parts: Vec<&str> = path.split('/').filter(|p| !p.is_empty()).collect();
+    for (i, part) in parts.iter().enumerate().rev() {
+        if part.ends_with(".scope") {
+            return None;
+        }
+        if part.ends_with(".service") {
+            if part.starts_with("user@") {
+                return None;
+            }
+            let user = parts[..i]
+                .iter()
+                .any(|p| p.starts_with("user@") && p.ends_with(".service"));
+            return Some((part.to_string(), user));
+        }
+    }
+    None
+}
+
+/// Innermost PID of a process living in a nested PID namespace, from the
+/// `NSpid:` line of `/proc/[pid]/status`. `None` in our own namespace.
+#[cfg(any(target_os = "linux", test))]
+fn parse_nspid(status: &str) -> Option<i32> {
+    let line = status.lines().find(|l| l.starts_with("NSpid:"))?;
+    let pids: Vec<i32> = line
+        .split_whitespace()
+        .skip(1)
+        .filter_map(|v| v.parse().ok())
+        .collect();
+    if pids.len() > 1 {
+        pids.last().copied()
+    } else {
+        None
+    }
+}
+
+/// Real UID from the `Uid:` line of `/proc/[pid]/status`.
+#[cfg(any(target_os = "linux", test))]
+fn parse_status_uid(status: &str) -> Option<u32> {
+    status
+        .lines()
+        .find(|l| l.starts_with("Uid:"))
+        .and_then(|l| l.split_whitespace().nth(1))
+        .and_then(|v| v.parse().ok())
 }
 
 /// Depth of a pool's TCP accept queue (backlog),
@@ -314,7 +451,7 @@ fn ip_to_hex_le(host: &str) -> String {
 /// PHP-FPM puts everything in argv[0]: "php-fpm: pool www".
 #[cfg(target_os = "linux")]
 fn read_first_arg(pid: i32) -> Option<String> {
-    let bytes = fs::read(format!("/proc/{}/cmdline", pid)).ok()?;
+    let bytes = fs::read(format!("/proc/{pid}/cmdline")).ok()?;
     let end = bytes.iter().position(|&b| b == 0).unwrap_or(bytes.len());
     if end == 0 {
         return None;
@@ -346,15 +483,6 @@ pub fn pool_name(cmd: &str) -> Option<String> {
     }
 }
 
-/// Process state from /proc/[pid]/stat (3rd field after the name).
-#[cfg(target_os = "linux")]
-fn get_state(pid: i32) -> char {
-    let Ok(s) = fs::read_to_string(format!("/proc/{}/stat", pid)) else {
-        return '?';
-    };
-    parse_state(&s)
-}
-
 /// Extracts the state from a `/proc/[pid]/stat` line.
 ///
 /// The process name may contain spaces and parentheses: find
@@ -369,29 +497,42 @@ fn parse_state(stat: &str) -> char {
         .unwrap_or('?')
 }
 
-/// Parent PID from /proc/[pid]/stat (4th field after the command name).
-#[cfg(target_os = "linux")]
-fn get_ppid(pid: i32) -> Option<i32> {
-    let s = fs::read_to_string(format!("/proc/{pid}/stat")).ok()?;
-    parse_ppid(&s)
+/// Fields of `/proc/[pid]/stat` used by the monitor.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Stat {
+    pub state: char,
+    pub ppid: i32,
+    /// utime + stime, in clock ticks.
+    pub ticks: u64,
+    /// Start time, in clock ticks since boot.
+    pub start: u64,
 }
 
-#[cfg(target_os = "linux")]
-fn parse_ppid(stat: &str) -> Option<i32> {
+impl Default for Stat {
+    fn default() -> Self {
+        Stat {
+            state: '?',
+            ppid: 0,
+            ticks: 0,
+            start: 0,
+        }
+    }
+}
+
+/// Parses a `/proc/[pid]/stat` line. Fields are counted after the last `)`,
+/// because the command name may itself contain spaces and parentheses.
+#[cfg(any(target_os = "linux", test))]
+pub fn parse_stat(stat: &str) -> Option<Stat> {
     let idx = stat.rfind(')')?;
-    stat[idx + 1..]
-        .split_whitespace()
-        .nth(1)
-        .and_then(|v| v.parse().ok())
-}
-
-/// VmRSS from /proc/[pid]/status, in KB. -1 if unavailable.
-#[cfg(target_os = "linux")]
-fn get_rss_kb(pid: i32) -> i64 {
-    let Ok(s) = fs::read_to_string(format!("/proc/{}/status", pid)) else {
-        return -1;
-    };
-    parse_rss_kb(&s)
+    let fields: Vec<&str> = stat.get(idx + 1..)?.split_whitespace().collect();
+    let num = |i: usize| fields.get(i).and_then(|v| v.parse::<u64>().ok());
+    Some(Stat {
+        state: parse_state(stat),
+        ppid: fields.get(1)?.parse().ok()?,
+        // utime and stime are fields 14 and 15, starttime is field 22.
+        ticks: num(11).unwrap_or(0) + num(12).unwrap_or(0),
+        start: num(19).unwrap_or(0),
+    })
 }
 
 /// Extracts `VmRSS` from a `/proc/[pid]/status` file, in KB.
@@ -446,6 +587,7 @@ mod bsd {
                 pid: *pid,
                 config: config_from_command(cmd),
                 version: version_for(cmd, None),
+                ..Default::default()
             })
             .collect();
 
@@ -457,23 +599,25 @@ mod bsd {
             let Some(name) = pool_name(cmd) else {
                 continue;
             };
-            let version = master_info
-                .iter()
-                .find(|m| m.pid == *ppid)
-                .and_then(|m| m.version.clone());
+            let owner = master_info.iter().find(|m| m.pid == *ppid);
+            let master = owner.map(|m| m.pid);
+            let version = owner.and_then(|m| m.version.clone());
             let worker = Worker {
                 pid: *pid,
                 state: *state,
                 rss_kb: *rss_kb,
+                ..Default::default()
             };
             match pools
                 .iter_mut()
-                .find(|p| p.name == name && p.version == version)
+                .find(|p| p.name == name && p.master == master && p.version == version)
             {
                 Some(p) => p.workers.push(worker),
                 None => pools.push(PoolScan {
                     name,
                     version,
+                    master,
+                    uid: None,
                     workers: vec![worker],
                 }),
             }
@@ -487,6 +631,15 @@ mod bsd {
             masters,
             master_info,
         })
+    }
+
+    /// True while `pid` is still a PHP-FPM master (checked before signalling).
+    pub fn is_master(pid: i32) -> bool {
+        Command::new("ps")
+            .args(["-p", &pid.to_string(), "-o", "command="])
+            .output()
+            .map(|out| String::from_utf8_lossy(&out.stdout).contains("php-fpm: master process"))
+            .unwrap_or(false)
     }
 
     /// Parses a `ps -o pid=,ppid=,state=,rss=,command=` line, e.g. "1234 1 S  8192
@@ -635,7 +788,7 @@ mod bsd {
     target_os = "netbsd",
     target_os = "dragonfly"
 ))]
-pub use bsd::{accept_backlog, scan};
+pub use bsd::{accept_backlog, is_master, scan};
 
 /// Fallback backend for platforms without `/proc` or a compatible `ps`
 /// (notably Windows, where PHP-FPM is not supported anyway).
@@ -664,6 +817,18 @@ pub fn scan() -> io::Result<ScanResult> {
 )))]
 pub fn accept_backlog(_listen: &str) -> Option<u32> {
     None
+}
+
+#[cfg(not(any(
+    target_os = "linux",
+    target_os = "macos",
+    target_os = "freebsd",
+    target_os = "openbsd",
+    target_os = "netbsd",
+    target_os = "dragonfly"
+)))]
+pub fn is_master(_pid: i32) -> bool {
+    false
 }
 
 #[cfg(test)]
@@ -745,6 +910,90 @@ mod tests {
         assert_eq!(parse_state("1234 (a b) c) Z 1 2 3"), 'Z');
         assert_eq!(parse_state("garbage"), '?');
         assert_eq!(parse_state(""), '?');
+    }
+
+    #[test]
+    fn stat_fields_survive_odd_command_names() {
+        let line = "1234 (php-fpm: pool a) b) S 42 1234 1234 0 -1 4194624 100 0 0 0 7 5 0 0 20 0 1 0 987654 1000 200";
+        let stat = parse_stat(line).unwrap();
+        assert_eq!(stat.state, 'S');
+        assert_eq!(stat.ppid, 42);
+        assert_eq!(stat.ticks, 12);
+        assert_eq!(stat.start, 987654);
+        assert_eq!(parse_stat("garbage"), None);
+        assert_eq!(Stat::default().state, '?');
+    }
+
+    #[test]
+    fn cgroup_unit_detection() {
+        assert_eq!(
+            parse_cgroup_unit("0::/system.slice/php8.2-fpm.service\n"),
+            Some(("php8.2-fpm.service".to_string(), false))
+        );
+        // cgroup v1: only the systemd hierarchy counts.
+        assert_eq!(
+            parse_cgroup_unit(
+                "12:memory:/docker/abc\n1:name=systemd:/system.slice/php-fpm.service\n"
+            ),
+            Some(("php-fpm.service".to_string(), false))
+        );
+        assert_eq!(
+            parse_cgroup_unit(
+                "0::/user.slice/user-1000.slice/user@1000.service/app.slice/php-fpm.service\n"
+            ),
+            Some(("php-fpm.service".to_string(), true))
+        );
+        // Containers and login sessions are scopes, not services.
+        assert_eq!(
+            parse_cgroup_unit("0::/system.slice/docker-f364c94b.scope\n"),
+            None
+        );
+        assert_eq!(
+            parse_cgroup_unit("0::/user.slice/user-1000.slice/session-3.scope\n"),
+            None
+        );
+        assert_eq!(
+            parse_cgroup_unit("0::/user.slice/user-1000.slice/user@1000.service\n"),
+            None
+        );
+        assert_eq!(parse_cgroup_unit("0::/\n"), None);
+        assert_eq!(parse_cgroup_unit(""), None);
+    }
+
+    #[test]
+    fn nested_pid_namespace_and_uid() {
+        let status = "Name:\tphp-fpm\nUid:\t33\t33\t33\t33\nNSpid:\t225810\t6\n";
+        assert_eq!(parse_nspid(status), Some(6));
+        assert_eq!(parse_status_uid(status), Some(33));
+        assert_eq!(parse_nspid("NSpid:\t4242\n"), None);
+        assert_eq!(parse_nspid("Name:\tphp-fpm\n"), None);
+    }
+
+    #[test]
+    #[cfg(target_os = "linux")]
+    fn live_proc_readers() {
+        let me = std::process::id() as i32;
+        // The test binary is neither a master nor supervised as one.
+        assert!(!is_master(me));
+        assert!(!is_master(i32::MAX));
+        let stat = fs::read_to_string(format!("/proc/{me}/stat"))
+            .ok()
+            .and_then(|s| parse_stat(&s))
+            .unwrap();
+        let info = master_details(
+            me,
+            "php-fpm: master process (/etc/php/8.3/fpm/php-fpm.conf)",
+            &stat,
+        );
+        assert_eq!(info.pid, me);
+        assert_eq!(info.version.as_deref(), Some("8.3"));
+        assert!(info.exe.is_some());
+        assert!(info.uid.is_some());
+        assert!(info.parent.is_some());
+        assert_eq!(info.nspid, None);
+        // Scanning never fails on Linux, whatever is running.
+        let scan = scan().unwrap();
+        assert_eq!(scan.masters.len(), scan.master_info.len());
     }
 
     #[test]

@@ -61,8 +61,22 @@ et cette documentation est traduite en 22 langues.
   du système, avec l'anglais en repli), le choix est mémorisé localement, et un
   thème clair/sombre suit la préférence du système.
 - Découverte automatique de la configuration (emplacements habituels + directive `include`).
+- **Pools regroupés par service** : chaque pool est listé sous le service qui le
+  fait tourner, dans le tableau CLI, le TUI et toutes les pages du tableau de bord
+  web. Un service est soit une **unité systemd** (`php8.2-fpm.service`, déduite
+  du cgroup du master), soit une simple **commande** (`php-fpm -F` comme processus
+  principal d'une image Docker, un démon lancé par `tini`, `supervisord`, un
+  script d'init…). Avec `--control`, le tableau de bord web ajoute quatre petits
+  boutons par service : démarrer, arrêter, redémarrer et recharger. Voir
+  [Contrôle des services](#contrôle-des-services).
+- **États des workers** : les workers dans l'état `D` (attente non
+  interruptible, en général des E/S disque ou NFS), `Z` (zombie) ou `T` (stoppé)
+  sont affichés en rouge. Chaque worker mène à sa propre page (`#worker/<pid>`)
+  qui montre ce qu'il fait : appel système en cours, socket ou fichier attendu,
+  fichiers ouverts, CPU, mémoire et sa dernière trace du journal lent. Une
+  légende explique les lettres d'état `R`, `S`, `D`, `Z`, `T`.
 - **Isolation par pool** : lorsqu'il est lancé par un utilisateur non-root, seuls les
-  pools dont la directive `user` correspond à ce compte sont affichés. Root voit
+  pools dont les workers tournent sous ce compte sont affichés. Root voit
   tous les pools. Voir [SECURITY.md](SECURITY.md).
 - Aucun appel réseau : tout est lu directement depuis `/proc` (processus, RSS, état,
   file d'attente d'acceptation des sockets TCP). Sous macOS et BSD, les mêmes données
@@ -71,6 +85,58 @@ et cette documentation est traduite en 22 langues.
 - **Portable par conception** : binaires statiques musl pour 10 architectures Linux,
   des builds glibc pour les autres, ainsi que macOS et Windows. Aucune dépendance à
   l'exécution, aucune version de libc à respecter (hormis les builds glibc documentés).
+
+## Captures d'écran
+
+Tableau de bord web (`--watch`), avec les données de démonstration : `fpm-monitor --watch --mock --control`.
+
+**Surveillance** — pools regroupés sous le service qui les fait tourner (unité systemd, commande ou conteneur), workers dans l'état D, Z ou T en rouge, avec la légende des états.
+
+<p align="center">
+  <img src="docs/screenshots/web-monitoring.png" alt="fpm-monitor — Surveillance" width="800">
+</p>
+
+**Contrôle des services** — boutons démarrer, arrêter, redémarrer et recharger pour chaque service (`--control`) ; ici, l'unité systemd vient d'être arrêtée.
+
+<p align="center">
+  <img src="docs/screenshots/web-services.png" alt="fpm-monitor — Contrôle des services" width="800">
+</p>
+
+**Page d'un worker** — ce que fait un worker : état, appel système, fichier ou socket attendu, fichiers ouverts et dernière trace du journal lent.
+
+<p align="center">
+  <img src="docs/screenshots/web-worker.png" alt="fpm-monitor — Page d'un worker" width="800">
+</p>
+
+**Journaux** — choix du service, du pool et du type de journal, recherche sur tous les journaux et filtre par code HTTP sur les journaux d'accès.
+
+<p align="center">
+  <img src="docs/screenshots/web-logs.png" alt="fpm-monitor — Journaux" width="800">
+</p>
+
+**Graphiques** — historique par pool avec les lignes de limite (max_children, mémoire).
+
+<p align="center">
+  <img src="docs/screenshots/web-graphs.png" alt="fpm-monitor — Graphiques" width="800">
+</p>
+
+**Configurations** — installations par version de PHP et directives de chaque pool, regroupées par service.
+
+<p align="center">
+  <img src="docs/screenshots/web-configs.png" alt="fpm-monitor — Configurations" width="800">
+</p>
+
+**PHP info** — le phpinfo() de chaque pool, choisi dans un menu regroupé par service.
+
+<p align="center">
+  <img src="docs/screenshots/web-phpinfo-menu.png" alt="fpm-monitor — PHP info" width="800">
+</p>
+
+**Thème sombre** — suit la préférence du système et se change depuis le pied de page.
+
+<p align="center">
+  <img src="docs/screenshots/web-dark.png" alt="fpm-monitor — Thème sombre" width="800">
+</p>
 
 ## Prérequis
 
@@ -292,6 +358,8 @@ Options:
       --interval <SEC>    Intervalle de rafraîchissement du TUI (1 par défaut)
       --watch             Tableau de bord web au lieu de la vue CLI
       --port <PORT>       Port du tableau de bord web (8471 par défaut)
+      --control           Autorise les actions sur les services (start, stop,
+                          restart, reload) depuis le tableau de bord web
       --lang <LANG>       Langue de l'interface : en, fr, zh, ar, es, it, ja, de,
                           ru, hi, id, ko, no, sv, fi, da, el, tr, pl, uk, th, vi
                           (par défaut : en)
@@ -344,7 +412,50 @@ servies localement : la typographie est identique à celle de php.net, sans aucu
 requête sortante.
 
 `--port` accepte `1`–`65535` (`--port=9000` fonctionne aussi) ; toute autre
-valeur quitte avec le code `2`. Le serveur n'émet jamais de requête sortante.
+valeur quitte avec le code `2`. Le serveur n'émet jamais de requête sortante et
+ne répond qu'aux requêtes adressées à `127.0.0.1`, `localhost` ou `[::1]` :
+derrière un reverse proxy, transmettez l'un de ces noms dans l'en-tête `Host`.
+
+### Contrôle des services
+
+Le tableau de bord est en lecture seule par défaut : les boutons démarrer /
+arrêter / redémarrer / recharger de chaque service sont affichés mais désactivés.
+Lancez le moniteur avec `--control` pour les activer :
+
+```sh
+sudo fpm-monitor --watch --control
+```
+
+La manière d'exécuter une action dépend de ce qui fait tourner le master :
+
+| Service | Démarrer | Arrêter | Redémarrer | Recharger |
+| ------- | -------- | ------- | ---------- | --------- |
+| unité systemd | `systemctl start` | `systemctl stop` | `systemctl restart` | `systemctl reload` |
+| commande, même espace de PID | le binaire avec son `--fpm-config`, en démon | `SIGQUIT` (gracieux) | arrêt puis démarrage | `SIGUSR2` |
+| commande, PID 1 d'un conteneur ou vue depuis l'hôte | — | — | — | `SIGUSR2` |
+
+Un master qui est le processus principal d'un conteneur ne peut pas être arrêté
+sans arrêter le conteneur, ni relancé de l'extérieur : seul le rechargement est
+proposé, et le runtime de conteneurs (`docker restart`…) reste le moyen de le
+redémarrer. Une unité n'est retenue que si systemd est le parent direct du
+master, et son PID principal est revérifié avant chaque action.
+
+Le moniteur agit avec ses propres privilèges : il doit avoir le droit de lancer
+`systemctl` ou d'envoyer un signal au master (même utilisateur, ou root).
+Sous Linux, seuls l'utilisateur qui exécute le moniteur (ou celui qui l'a lancé
+avec `sudo`) et root peuvent déclencher une action ; sous macOS et BSD, tout
+utilisateur local pouvant joindre le port le peut : lisez
+[SECURITY.md](SECURITY.md) avant d'activer `--control` sur une machine partagée.
+
+### États des workers
+
+Chaque worker affiche la lettre d'état fournie par le noyau : `R` en cours
+d'exécution, `S` en veille (inactif, ou en attente des E/S d'une requête), et en
+rouge `D` (attente non interruptible, en général des E/S disque ou NFS), `Z`
+(zombie : terminé mais pas encore récupéré par le master) et `T` (stoppé par un
+signal ou un débogueur). La page du worker lit l'appel système, la pile noyau et
+les fichiers ouverts dans `/proc` ; sans les privilèges root, ils sont souvent
+illisibles et la page indique que la vue est limitée.
 
 ## Structure du projet
 
@@ -353,7 +464,9 @@ valeur quitte avec le code `2`. Le serveur n'émet jamais de requête sortante.
 | `src/main.rs`      | CLI, options, orchestration                         |
 | `src/config.rs`    | Découverte et analyse de la configuration           |
 | `src/proc.rs`      | Lecture de `/proc` (workers, RSS, état, backlog TCP) |
-| `src/data.rs`      | Fusion des données en lignes de tableau             |
+| `src/service.rs`   | Détection des services (systemd / commande) et actions |
+| `src/worker.rs`    | États des workers et page de détail d'un worker      |
+| `src/data.rs`      | Fusion des données en lignes, regroupées par service |
 | `src/logs.rs`      | Lecture du journal PHP et des requêtes lentes       |
 | `src/render.rs`    | Sortie texte (tableau CLI)                          |
 | `src/tui.rs`       | Tableau de bord interactif (4 onglets, graphiques)  |

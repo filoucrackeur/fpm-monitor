@@ -88,6 +88,40 @@ pub(super) const LABELS: &Labels = &Labels {
     collection_error: "Keräysvirhe:",
     cannot_reach: "fpm-monitoriin ei saada yhteyttä:",
     refresh: "päivitys",
+    service: "Palvelu",
+    svc_start: "Käynnistä",
+    svc_stop: "Pysäytä",
+    svc_restart: "Käynnistä uudelleen",
+    svc_reload: "Lataa uudelleen",
+    svc_stopped: "pysäytetty",
+    svc_command: "komento",
+    svc_none: "Ei palvelua",
+    svc_confirm: "{} palvelu {}?",
+    svc_failed: "Toiminto epäonnistui:",
+    svc_done: "Valmis:",
+    svc_control_off:
+        "Palvelutoiminnot on poistettu käytöstä: käynnistä fpm-monitor valitsimella --control",
+    st_r: "käynnissä",
+    st_s: "nukkuu (vapaa tai odottaa)",
+    st_d: "keskeytymätön odotus (levy-I/O)",
+    st_z: "zombi",
+    st_t: "pysäytetty",
+    worker: "Worker",
+    back: "Takaisin",
+    w_state: "Tila",
+    w_uptime: "Käyntiaika",
+    w_activity: "Nykyinen toiminta",
+    w_open_files: "Avoimet tiedostot",
+    w_slow_trace: "Viimeisin hidas jäljitys",
+    w_gone: "Tätä workeria ei enää ole.",
+    w_limited: "Rajoitettu näkymä: aja fpm-monitor rootina nähdäksesi, mitä worker odottaa.",
+    search: "Hae",
+    http_status: "HTTP-tila",
+    lines_shown: "{} / {} riviä",
+    fullscreen: "Koko näyttö",
+    exit_fullscreen: "Poistu koko näytöstä",
+    open_popup: "Avaa ikkunassa",
+    move_graph: "Siirrä (vedä tai käytä nuolinäppäimiä)",
 };
 
 pub(super) const USAGE: &str = "\
@@ -109,6 +143,7 @@ Valitsimet:
       --mock             Näytä demodata (paikallinen testi)
       --watch            Käynnistä verkkokäyttöliittymä CLI-näkymän sijaan
       --port <PORT>      Verkkokäyttöliittymän portti (oletus 8471)
+      --control          Salli palvelutoiminnot (start, stop, restart, reload) verkkokäyttöliittymästä
   -h, --help             Näytä tämä ohje
   -V, --version          Show the version
 

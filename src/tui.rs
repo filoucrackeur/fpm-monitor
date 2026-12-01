@@ -2,6 +2,7 @@ use crate::config::Config;
 use crate::data::Row;
 use crate::i18n;
 use crate::logs::PoolLogs;
+use crate::service::Service;
 use std::io::{self, Read, Write};
 use std::process::{Command, Stdio};
 use std::sync::mpsc;
@@ -40,14 +41,14 @@ struct TuiState {
 
 pub fn run<F>(mut refresh: F, cfg: &Config, interval: Duration)
 where
-    F: FnMut() -> (Vec<Row>, Vec<i32>, Vec<PoolLogs>) + Send + 'static,
+    F: FnMut() -> (Vec<Row>, Vec<i32>, Vec<Service>, Vec<PoolLogs>) + Send + 'static,
 {
     let raw_ok = raw_mode(true);
     let _guard = RawGuard(raw_ok);
 
     // Refresh thread: FastCGI + /proc can take a while
     // (timeouts), so never block rendering on it.
-    let (dtx, drx) = mpsc::channel::<(Vec<Row>, Vec<i32>, Vec<PoolLogs>)>();
+    let (dtx, drx) = mpsc::channel::<(Vec<Row>, Vec<i32>, Vec<Service>, Vec<PoolLogs>)>();
     thread::spawn(move || loop {
         // Fixed cadence: do not add the refresh duration to the interval,
         // otherwise a slow FastCGI read would space the measurements too far apart.
@@ -81,18 +82,21 @@ where
     let mut state = TuiState::default();
 
     // First batch of data (blocks until the first measurement).
-    let (mut rows, mut masters, mut logs) = drx.recv().unwrap_or_default();
+    let (mut rows, mut masters, mut services, mut logs) = drx.recv().unwrap_or_default();
     push_history(&mut state, &rows);
 
     let mut quit = false;
     while !quit {
         let size = term_size();
-        render(&mut out, cfg, &mut state, &rows, &masters, &logs, size);
+        render(
+            &mut out, cfg, &mut state, &rows, &masters, &services, &logs, size,
+        );
         let _ = out.flush();
 
-        while let Ok((r, m, l)) = drx.try_recv() {
+        while let Ok((r, m, s, l)) = drx.try_recv() {
             rows = r;
             masters = m;
+            services = s;
             logs = l;
             push_history(&mut state, &rows);
         }
@@ -225,12 +229,14 @@ fn cleanup(out: &mut dyn Write) {
     let _ = out.flush();
 }
 
+#[allow(clippy::too_many_arguments)]
 fn render(
     out: &mut dyn Write,
     cfg: &Config,
     state: &mut TuiState,
     rows: &[Row],
     masters: &[i32],
+    services: &[Service],
     logs: &[PoolLogs],
     size: (usize, usize),
 ) {
@@ -248,7 +254,7 @@ fn render(
 
     let content_h = h.saturating_sub(6);
     let content = match state.tab {
-        0 => monitoring(rows, masters, w),
+        0 => monitoring(rows, masters, services, w),
         1 => {
             state.sub = state.sub.min(rows.len().saturating_sub(1));
             graphs(rows, &state.history, w, content_h, state.sub)
@@ -417,19 +423,20 @@ fn fit(s: &str, max: usize) -> String {
 // Tab 1: Monitoring
 // ---------------------------------------------------------------------------
 
-fn monitoring(rows: &[Row], masters: &[i32], w: usize) -> Vec<String> {
+fn monitoring(rows: &[Row], masters: &[i32], services: &[Service], w: usize) -> Vec<String> {
     let l = i18n::l();
     let mut lines = Vec::new();
     let total: usize = rows.iter().map(|r| r.workers).sum();
     let running: usize = rows.iter().map(|r| r.running).sum();
     let idle: usize = rows.iter().map(|r| r.idle).sum();
     let backlog: u32 = rows.iter().filter_map(|r| r.backlog).sum();
-    let max_children: Option<u32> = rows
+    // The totals are compared with the capacity of all the pools together.
+    let capacity: u32 = rows
         .iter()
         .filter_map(|r| r.cfg.as_ref())
         .filter_map(|c| c.max_children)
-        .max();
-    let load = load_color(running, max_children);
+        .sum();
+    let load = load_color(running, Some(capacity).filter(|c| *c > 0));
     let idle_c = if idle > 0 { GREEN } else { SUBTLE };
     let backlog_c = if backlog > 0 { RED } else { GREEN };
 
@@ -519,7 +526,20 @@ fn monitoring(rows: &[Row], masters: &[i32], w: usize) -> Vec<String> {
         head[0], head[1], head[2], head[3], head[4], head[5], head[6],
     ));
 
-    for (row, c) in rows.iter().zip(&cells) {
+    let starts = crate::render::groups(rows, services);
+    for (index, (row, c)) in rows.iter().zip(&cells).enumerate() {
+        if !services.is_empty() {
+            if let Some((_, service)) = starts.iter().find(|(start, _)| *start == index) {
+                let color = match service {
+                    Some(s) if !s.running => RED,
+                    _ => EMBER,
+                };
+                lines.push(format!(
+                    "{BOLD}{color}▸ {}{RESET}",
+                    crate::render::service_title(*service)
+                ));
+            }
+        }
         let pm = &c[0];
         let mc = row.cfg.as_ref().and_then(|c| c.max_children);
         let run_c = load_color(row.running, mc);
@@ -536,10 +556,7 @@ fn monitoring(rows: &[Row], masters: &[i32], w: usize) -> Vec<String> {
             None => SUBTLE,
         };
 
-        let name = match &row.version {
-            Some(version) => format!("{} ({version})", row.name),
-            None => row.name.clone(),
-        };
+        let name = format!(" {}", crate::render::pool_label(row, services));
         lines.push(format!(
             "{}{:<w0$}{RESET} {} {} {} {} {} {}",
             BOLD,
@@ -561,7 +578,10 @@ fn monitoring(rows: &[Row], masters: &[i32], w: usize) -> Vec<String> {
 fn worker_lines(row: &Row) -> Vec<String> {
     let mut lines = Vec::new();
     if let Some(scan) = &row.scan {
-        for (i, w) in scan.workers.iter().enumerate() {
+        // Only four workers fit: those in red (D, Z, T) must not be hidden.
+        let mut workers: Vec<&crate::proc::Worker> = scan.workers.iter().collect();
+        workers.sort_by_key(|w| !crate::worker::abnormal(w.state));
+        for (i, w) in workers.into_iter().enumerate() {
             if i >= 4 {
                 lines.push(format!(
                     "   {SUBTLE}└─ … {}{RESET}",
@@ -579,7 +599,7 @@ fn worker_lines(row: &Row) -> Vec<String> {
             let state_c = match w.state {
                 'R' => AMBER,
                 'S' => GREEN,
-                'D' | 'Z' | 'X' | 'T' => RED,
+                s if crate::worker::abnormal(s) => RED,
                 _ => SUBTLE,
             };
             let rss_s = if w.rss_kb >= 0 {
@@ -692,10 +712,10 @@ fn graphs(rows: &[Row], history: &[Sample], w: usize, content_h: usize, sel: usi
         .and_then(|c| c.pm.as_deref())
         .unwrap_or("?");
     let name = match &row.version {
-        Some(version) => format!("{} ({version})", row.name),
-        None => row.name.clone(),
+        Some(version) => format!("{} ({version})", row.pool),
+        None => row.pool.clone(),
     };
-    let left = format!("{BOLD}{}{RESET} {SUBTLE}· {}{RESET}", name, pm);
+    let left = format!("{BOLD}{name}{RESET} {SUBTLE}· {pm}{RESET}");
     lines.push(join_left_right(&left, &right_info(row), inner));
     lines.push(String::new());
 
@@ -1243,7 +1263,7 @@ fn configs(cfg: &Config, subs: &[String], idx: usize) -> Vec<String> {
     lines.push(String::new());
     let mut strip = format!("{SUBTLE}← →{RESET}");
     for (i, s) in subs.iter().enumerate() {
-        let label = format!("[{}]", s);
+        let label = format!("[{s}]");
         if i == idx {
             strip.push_str(&format!("  {BOLD}{EMBER}{label}{RESET}"));
         } else {
@@ -1395,6 +1415,9 @@ mod tests {
     fn sample_row() -> Row {
         Row {
             name: "www".to_string(),
+            pool: "www".to_string(),
+            service: None,
+            abnormal: 0,
             version: Some("8.2".to_string()),
             cfg: Some(crate::config::PoolConfig {
                 pm: Some("dynamic".to_string()),
@@ -1414,31 +1437,38 @@ mod tests {
             scan: Some(crate::proc::PoolScan {
                 name: "www".to_string(),
                 version: None,
+                master: None,
+                uid: None,
                 workers: vec![
                     crate::proc::Worker {
                         pid: 10,
                         state: 'R',
                         rss_kb: 2048,
+                        ..Default::default()
                     },
                     crate::proc::Worker {
                         pid: 11,
                         state: 'S',
                         rss_kb: 1024,
+                        ..Default::default()
                     },
                     crate::proc::Worker {
                         pid: 12,
                         state: 'Z',
                         rss_kb: -1,
+                        ..Default::default()
                     },
                     crate::proc::Worker {
                         pid: 13,
                         state: 'D',
                         rss_kb: 0,
+                        ..Default::default()
                     },
                     crate::proc::Worker {
                         pid: 14,
                         state: '?',
                         rss_kb: 4096,
+                        ..Default::default()
                     },
                 ],
             }),
@@ -1472,7 +1502,7 @@ mod tests {
     #[test]
     fn monitoring_renders_summary_rows_and_workers() {
         let row = sample_row();
-        let text = monitoring(&[row], &[1], 80).join("\n");
+        let text = monitoring(&[row], &[1], &[], 80).join("\n");
         assert!(text.contains("www"));
         assert!(text.contains("dynamic"));
         assert!(text.contains("4/511"));
@@ -1483,7 +1513,18 @@ mod tests {
         assert!(!text.contains("pid=14"));
         assert!(text.contains('…'));
 
-        let empty = monitoring(&[], &[], 80).join("\n");
+        let empty = monitoring(&[], &[], &[], 80).join("\n");
+        assert!(!empty.is_empty());
+
+        // With services, every group of pools gets its header line, and a
+        // worker in state D is listed (in red) even when the pool has many.
+        let cfg = crate::data::mock_config();
+        let rows = crate::data::mock_rows(&cfg);
+        let services = crate::service::Registry::mock().update(&[]);
+        let grouped = monitoring(&rows, &[4242, 4243], &services, 100).join("\n");
+        assert!(grouped.contains("▸ php8.2-fpm.service · systemd · PID 4242"));
+        assert!(grouped.contains("▸ php-fpm8.3 · command · tini · PID 4243"));
+        assert!(grouped.contains(&format!("pid=19700   {RED}D{RESET}")));
         assert!(!empty.is_empty());
     }
 
@@ -1493,10 +1534,13 @@ mod tests {
         row.scan = Some(crate::proc::PoolScan {
             name: "www".to_string(),
             version: None,
+            master: None,
+            uid: None,
             workers: vec![crate::proc::Worker {
                 pid: 42,
                 state: '?',
                 rss_kb: -1,
+                ..Default::default()
             }],
         });
         let lines = worker_lines(&row);

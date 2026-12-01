@@ -49,6 +49,58 @@ in 22 lingue.
   glibc per le altre, più macOS e Windows. Nessuna dipendenza a runtime, nessuna
   versione di libc da rispettare (eccetto le build glibc documentate).
 
+## Screenshot
+
+Dashboard web (`--watch`), con i dati dimostrativi: `fpm-monitor --watch --mock --control`.
+
+**Monitoraggio** — pool raggruppati sotto il servizio che li esegue (unità systemd, comando o container), worker in stato D, Z o T in rosso, con la legenda degli stati.
+
+<p align="center">
+  <img src="docs/screenshots/web-monitoring.png" alt="fpm-monitor — Monitoraggio" width="800">
+</p>
+
+**Controllo dei servizi** — pulsanti avvia, arresta, riavvia e ricarica per ogni servizio (`--control`); qui l'unità systemd è appena stata arrestata.
+
+<p align="center">
+  <img src="docs/screenshots/web-services.png" alt="fpm-monitor — Controllo dei servizi" width="800">
+</p>
+
+**Pagina di un worker** — cosa sta facendo un worker: stato, chiamata di sistema, file o socket atteso, file aperti e ultima traccia del log lento.
+
+<p align="center">
+  <img src="docs/screenshots/web-worker.png" alt="fpm-monitor — Pagina di un worker" width="800">
+</p>
+
+**Log** — scelta di servizio, pool e tipo di log, ricerca in tutti i log e filtro per codice HTTP nei log di accesso.
+
+<p align="center">
+  <img src="docs/screenshots/web-logs.png" alt="fpm-monitor — Log" width="800">
+</p>
+
+**Grafici** — storico per pool con le linee di limite (max_children, memoria).
+
+<p align="center">
+  <img src="docs/screenshots/web-graphs.png" alt="fpm-monitor — Grafici" width="800">
+</p>
+
+**Configurazioni** — installazioni per versione di PHP e direttive di ogni pool, raggruppate per servizio.
+
+<p align="center">
+  <img src="docs/screenshots/web-configs.png" alt="fpm-monitor — Configurazioni" width="800">
+</p>
+
+**PHP info** — il phpinfo() di ogni pool, scelto da un menu raggruppato per servizio.
+
+<p align="center">
+  <img src="docs/screenshots/web-phpinfo-menu.png" alt="fpm-monitor — PHP info" width="800">
+</p>
+
+**Tema scuro** — segue la preferenza del sistema e si cambia dal piè di pagina.
+
+<p align="center">
+  <img src="docs/screenshots/web-dark.png" alt="fpm-monitor — Tema scuro" width="800">
+</p>
+
 ## Requisiti
 
 - **Rust 1.78+** per compilare dai sorgenti (MSRV testata in CI).

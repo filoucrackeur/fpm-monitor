@@ -35,6 +35,47 @@ fn help_english() {
 }
 
 #[test]
+fn help_documents_service_control_in_every_language() {
+    assert!(stdout(&run(&["--help"])).contains("--control          Allow service actions"));
+    for lang in [
+        "fr", "zh", "ar", "es", "it", "ja", "de", "ru", "hi", "id", "ko", "no", "sv", "fi", "da",
+        "el", "tr", "pl", "uk", "th", "vi",
+    ] {
+        let text = stdout(&run(&["--lang", lang, "--help"]));
+        assert!(
+            text.contains("--control"),
+            "--lang {lang}: --control missing"
+        );
+    }
+}
+
+#[test]
+fn mock_groups_pools_under_their_service() {
+    let text = stdout(&run(&["--mock", "--no-color", "-v"]));
+    let unit = text
+        .find("▸ php8.2-fpm.service · systemd · PID 4242")
+        .unwrap();
+    let command = text
+        .find("▸ php-fpm8.3 · command · tini · PID 4243")
+        .unwrap();
+    let api = text.find("\n  api ").unwrap();
+    let www = text.find("\n  www ").unwrap();
+    // Each pool is listed right below the service that runs it.
+    assert!(command < api && api < unit && unit < www, "{text}");
+    // The PHP version is on the service line only, not repeated on its pools.
+    assert!(
+        !text.contains("api (8.3)") && !text.contains("www (8.2)"),
+        "{text}"
+    );
+    assert!(text.contains("pid=19700   state=D rss=22000 KB"));
+    assert!(!text.contains("blocked"));
+
+    let french = stdout(&run(&["--mock", "--no-color", "-v", "--lang", "fr"]));
+    assert!(french.contains("▸ php-fpm8.3 · commande · tini · PID 4243"));
+    assert!(!french.contains("bloqué"));
+}
+
+#[test]
 fn version_flag_prints_the_current_version() {
     let expected = format!("fpm-monitor {}\n", env!("CARGO_PKG_VERSION"));
     for flag in ["--version", "-V"] {

@@ -1,12 +1,14 @@
 //! Web UI mode (`--watch`): a tiny dependency-free HTTP server, a background
 //! sampler and a JSON snapshot consumed by the embedded single-page app.
 //!
-//! Everything is standard library only. The server binds to loopback, serves
-//! three routes and never makes an outgoing request.
+//! Everything is standard library only. The server binds to loopback and never
+//! makes an outgoing request. It is read-only unless `--control` is given, in
+//! which case `POST /api/service` can start, stop, restart or reload a service.
 
 use std::collections::{HashMap, HashSet};
 use std::fs;
 use std::io::{BufRead, BufReader, Read, Seek, SeekFrom, Write};
+use std::net::IpAddr;
 use std::net::{TcpListener, TcpStream};
 use std::sync::{Arc, Mutex};
 use std::thread;
@@ -15,7 +17,8 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 use crate::access;
 use crate::config::Config;
 use crate::data::{self, Row};
-use crate::{i18n, logs, phpinfo, proc};
+use crate::service::{self, Action, Registry, Service};
+use crate::{i18n, logs, phpinfo, proc, worker};
 
 /// Number of history points kept for the charts.
 pub const HISTORY_LEN: usize = 60;
@@ -68,11 +71,20 @@ pub struct WorkerView {
     pub pid: i32,
     pub state: char,
     pub rss_kb: i64,
+    /// Start time of the process, to detect a recycled PID.
+    pub start: u64,
 }
 
 #[derive(Clone)]
 pub struct PoolView {
+    /// Unique key of the pool (may carry an `@version` suffix).
     pub name: String,
+    /// Real pool name, as found in the logs.
+    pub pool: String,
+    /// Identifier of the service running this pool.
+    pub service: Option<String>,
+    /// Workers in an abnormal state (D, Z or T).
+    pub abnormal: usize,
     /// PHP-FPM version running this pool, when identifiable.
     pub version: Option<String>,
     pub pm: Option<String>,
@@ -98,6 +110,8 @@ pub struct PoolView {
 #[derive(Clone)]
 pub struct LogView {
     pub name: String,
+    pub pool: String,
+    pub service: Option<String>,
     pub php_path: Option<String>,
     pub slow_path: Option<String>,
     pub access_path: Option<String>,
@@ -156,6 +170,10 @@ pub struct State {
     pub masters: Vec<i32>,
     /// Master details (config path, PHP version) for multi-version installs.
     pub master_info: Vec<proc::MasterInfo>,
+    /// Services running the pools, in display order.
+    pub services: Vec<Service>,
+    /// Service actions are enabled (`--control`).
+    pub control: bool,
     pub pools: Vec<PoolView>,
     pub logs: Vec<LogView>,
     pub config: ConfigView,
@@ -164,8 +182,6 @@ pub struct State {
     pub machine: Option<proc::MemInfo>,
     /// PHP memory budget configured for the pools, in KB.
     pub php_memory_kb: u64,
-    /// Per-pool `phpinfo()` documents, collected on demand (refresh button).
-    pub phpinfo: Mutex<HashMap<String, phpinfo::Info>>,
 }
 
 impl State {
@@ -181,13 +197,14 @@ impl State {
             total_requests: requests as u64,
             masters: collected.masters,
             master_info: collected.master_info,
+            services: collected.services,
+            control: false,
             pools: collected.pools,
             logs: collected.logs,
             config: collected.config,
             history: Vec::new(),
             machine: collected.machine,
             php_memory_kb: collected.php_memory_kb,
-            phpinfo: Mutex::new(HashMap::new()),
         };
         state.record(now);
         state
@@ -229,6 +246,7 @@ impl State {
         if self.error.is_none() {
             self.masters = collected.masters;
             self.master_info = collected.master_info;
+            self.services = collected.services;
             self.pools = collected.pools;
             self.logs = collected.logs;
         }
@@ -303,20 +321,23 @@ impl State {
                 )
             })
             .collect();
+        let services: Vec<String> = self.services.iter().map(service_json).collect();
         format!(
-            "{{\"mock\":{},\"interval\":{},\"updated\":{},\"error\":{},\
+            "{{\"mock\":{},\"interval\":{},\"updated\":{},\"error\":{},\"control\":{},\
              \"requests\":{},\"total_requests\":{},\"masters\":[{}],\"master_info\":[{}],\
-             \"machine_total_kb\":{},\"machine_available_kb\":{},\"php_memory_kb\":{},\
+             \"services\":[{}],\"machine_total_kb\":{},\"machine_available_kb\":{},\"php_memory_kb\":{},\
              \"pools\":[{}],\"logs\":[{}],\
              \"config\":{{\"globals\":{},\"pools\":[{}],\"installations\":[{}]}},\"history\":[{}]}}",
             self.mock,
             self.interval,
             self.updated,
             opt_str(self.error.as_deref()),
+            self.control,
             self.requests,
             self.total_requests,
             masters.join(","),
             master_info.join(","),
+            services.join(","),
             self.machine.map(|m| m.total_kb).unwrap_or(0),
             self.machine.map(|m| m.available_kb).unwrap_or(0),
             self.php_memory_kb,
@@ -335,7 +356,12 @@ pub struct Response {
     pub content_type: &'static str,
     pub body: Vec<u8>,
     cache: &'static str,
+    /// Methods advertised with a 405.
+    allow: &'static str,
 }
+
+const TEXT: &str = "text/plain; charset=utf-8";
+const JSON: &str = "application/json; charset=utf-8";
 
 impl Response {
     fn new(status: u16, content_type: &'static str, body: impl Into<Vec<u8>>) -> Response {
@@ -344,7 +370,21 @@ impl Response {
             content_type,
             body: body.into(),
             cache: "no-store",
+            allow: "GET, HEAD",
         }
+    }
+
+    fn text(status: u16, body: impl Into<Vec<u8>>) -> Response {
+        Response::new(status, TEXT, body)
+    }
+
+    /// `{"ok":false,"error":"…"}` with the given status.
+    fn failure(status: u16, error: &str) -> Response {
+        Response::new(
+            status,
+            JSON,
+            format!("{{\"ok\":false,\"error\":\"{}\"}}", esc(error)),
+        )
     }
 
     fn font(body: &'static [u8]) -> Response {
@@ -353,6 +393,7 @@ impl Response {
             content_type: "font/woff2",
             body: body.to_vec(),
             cache: "public, max-age=31536000, immutable",
+            allow: "GET, HEAD",
         }
     }
 
@@ -362,6 +403,7 @@ impl Response {
             content_type: "image/png",
             body: body.to_vec(),
             cache: "public, max-age=31536000, immutable",
+            allow: "GET, HEAD",
         }
     }
 
@@ -370,8 +412,12 @@ impl Response {
             200 => "OK",
             204 => "No Content",
             400 => "Bad Request",
+            403 => "Forbidden",
             404 => "Not Found",
             405 => "Method Not Allowed",
+            409 => "Conflict",
+            413 => "Content Too Large",
+            431 => "Request Header Fields Too Large",
             _ => "Internal Server Error",
         }
     }
@@ -387,43 +433,119 @@ pub fn parse_port(value: &str) -> Option<u16> {
     }
 }
 
-/// Starts the web UI and blocks forever (Ctrl-C terminates the process).
-pub fn run(
-    cfg: Config,
-    allowed: Option<HashSet<String>>,
-    interval: Duration,
-    port: u16,
-    mock: bool,
-) -> std::io::Result<()> {
-    let listener = TcpListener::bind(("127.0.0.1", port))?;
-    let secs = interval.as_secs().max(1);
-    println!("{}", i18n::l().web_serving.replace("{}", &port.to_string()));
-    let mut tracker = AccessTracker::default();
-    let initial = collect_with(&cfg, &allowed, mock, &mut tracker);
-    let snapshot = State::new(initial, secs, mock);
-    let state = Arc::new(Mutex::new(snapshot));
-    spawn_sampler(cfg, allowed, interval, mock, Arc::clone(&state), tracker);
-    for stream in listener.incoming().flatten() {
-        let state = Arc::clone(&state);
-        thread::spawn(move || handle_conn(stream, state));
-    }
-    Ok(())
+/// How the web UI is started.
+pub struct Options {
+    pub interval: Duration,
+    pub port: u16,
+    /// Serve demo data instead of reading the system.
+    pub mock: bool,
+    /// Allow service actions through `POST /api/service`.
+    pub control: bool,
+    /// UID of the launcher, to keep only its own masters when restricted.
+    pub uid: Option<u32>,
 }
 
-fn spawn_sampler(
+/// Everything the request threads share.
+pub struct Server {
+    state: Mutex<State>,
+    registry: Mutex<Registry>,
+    /// Per-pool `phpinfo()` documents, collected on demand (refresh button).
+    phpinfo: Mutex<HashMap<String, phpinfo::Info>>,
+    mock: bool,
+    control: bool,
+    /// Random value embedded in the page and required by every action: a
+    /// page from another origin cannot read it, so it cannot forge a request.
+    token: String,
+}
+
+fn lock<T>(mutex: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
+    mutex.lock().unwrap_or_else(|e| e.into_inner())
+}
+
+/// Sampling context: what must survive from one sample to the next.
+struct Sampler {
     cfg: Config,
     allowed: Option<HashSet<String>>,
-    interval: Duration,
+    uid: Option<u32>,
     mock: bool,
-    state: Arc<Mutex<State>>,
-    mut tracker: AccessTracker,
-) {
+    access: AccessTracker,
+}
+
+impl Server {
+    fn new(sampler: &mut Sampler, interval: u64, control: bool) -> Server {
+        let mut registry = if sampler.mock {
+            Registry::mock()
+        } else {
+            Registry::default()
+        };
+        // A restricted user cannot control system units: do not list them.
+        if !sampler.mock && sampler.allowed.is_none() {
+            registry.discover_units();
+        }
+        let mut state = State::new(collect_with(sampler, &mut registry), interval, sampler.mock);
+        state.control = control;
+        Server {
+            state: Mutex::new(state),
+            registry: Mutex::new(registry),
+            phpinfo: Mutex::new(HashMap::new()),
+            mock: sampler.mock,
+            control,
+            token: random_token(),
+        }
+    }
+
+    fn sample(&self, sampler: &mut Sampler) {
+        let collected = {
+            let mut registry = lock(&self.registry);
+            collect_with(sampler, &mut registry)
+        };
+        lock(&self.state).apply(collected);
+    }
+}
+
+/// 128 unpredictable bits without any dependency: the standard library seeds
+/// each `RandomState` from the operating system.
+fn random_token() -> String {
+    use std::collections::hash_map::RandomState;
+    use std::hash::{BuildHasher, Hasher};
+    (0..2u64)
+        .map(|i| {
+            let mut hasher = RandomState::new().build_hasher();
+            hasher.write_u64(i);
+            format!("{:016x}", hasher.finish())
+        })
+        .collect()
+}
+
+/// Starts the web UI and blocks forever (Ctrl-C terminates the process).
+pub fn run(cfg: Config, allowed: Option<HashSet<String>>, options: Options) -> std::io::Result<()> {
+    let listener = TcpListener::bind(("127.0.0.1", options.port))?;
+    let secs = options.interval.as_secs().max(1);
+    println!(
+        "{}",
+        i18n::l()
+            .web_serving
+            .replace("{}", &options.port.to_string())
+    );
+    let mut sampler = Sampler {
+        cfg,
+        allowed,
+        uid: options.uid,
+        mock: options.mock,
+        access: AccessTracker::default(),
+    };
+    let server = Arc::new(Server::new(&mut sampler, secs, options.control));
+    let background = Arc::clone(&server);
+    let interval = options.interval;
     thread::spawn(move || loop {
         thread::sleep(interval);
-        let collected = collect_with(&cfg, &allowed, mock, &mut tracker);
-        let mut guard = state.lock().unwrap_or_else(|e| e.into_inner());
-        guard.apply(collected);
+        background.sample(&mut sampler);
     });
+    for stream in listener.incoming().flatten() {
+        let server = Arc::clone(&server);
+        thread::spawn(move || handle_conn(stream, &server));
+    }
+    Ok(())
 }
 
 /// Tracks access-log sizes to count completed requests
@@ -497,6 +619,7 @@ struct Collected {
     requests: HashMap<String, u32>,
     masters: Vec<i32>,
     master_info: Vec<proc::MasterInfo>,
+    services: Vec<Service>,
     pools: Vec<PoolView>,
     logs: Vec<LogView>,
     config: ConfigView,
@@ -521,54 +644,90 @@ fn php_memory_kb(cfg: &Config) -> u64 {
 
 #[cfg(test)]
 fn collect(cfg: &Config, mock: bool) -> Collected {
-    let mut tracker = AccessTracker::default();
-    collect_with(cfg, &None, mock, &mut tracker)
+    let mut sampler = Sampler {
+        cfg: cfg.clone(),
+        allowed: None,
+        uid: None,
+        mock,
+        access: AccessTracker::default(),
+    };
+    let mut registry = if mock {
+        Registry::mock()
+    } else {
+        Registry::default()
+    };
+    collect_with(&mut sampler, &mut registry)
 }
 
-/// Counts requests via lines added to the access logs since the
-/// previous sample. In demo mode, simulated traffic is generated.
-fn collect_with(
-    cfg: &Config,
-    allowed: &Option<HashSet<String>>,
-    mock: bool,
-    tracker: &mut AccessTracker,
-) -> Collected {
-    if mock {
-        let rows = data::mock_rows(cfg);
-        let mut names: Vec<String> = rows.iter().map(|r| r.name.clone()).collect();
-        names.sort();
+fn log_views(pool_logs: &[logs::PoolLogs], rows: &[Row]) -> Vec<LogView> {
+    pool_logs
+        .iter()
+        .zip(rows)
+        .map(|(l, row)| LogView {
+            name: l.name.clone(),
+            pool: row.pool.clone(),
+            service: row.service.clone(),
+            php_path: l.php_log.clone(),
+            slow_path: l.slow_log.clone(),
+            access_path: l.access_log.clone(),
+            php: l.php.clone(),
+            slow: l.slow.clone(),
+            access: l.access.clone(),
+        })
+        .collect()
+}
+
+/// Takes one sample: processes, services, logs, and the requests counted via
+/// the lines added to the access logs since the previous sample. In demo
+/// mode, simulated traffic is generated.
+fn collect_with(sampler: &mut Sampler, registry: &mut Registry) -> Collected {
+    let cfg = &sampler.cfg;
+    if sampler.mock {
+        let services = registry.update(&[]);
+        let mut rows = data::mock_rows(cfg);
+        for row in &mut rows {
+            let stopped = services
+                .iter()
+                .any(|s| Some(&s.id) == row.service.as_ref() && !s.running);
+            if stopped {
+                row.stop();
+            }
+        }
+        let names: Vec<String> = rows.iter().map(|r| r.name.clone()).collect();
         let tick = now_secs();
-        let requests = names
+        let requests = rows
             .iter()
             .enumerate()
-            .map(|(i, name)| {
+            .map(|(i, row)| {
                 let n = tick
                     .wrapping_mul(7)
                     .wrapping_add(i as u64 * 13)
                     .wrapping_div(11)
                     % 23;
-                (name.clone(), 2 + n as u32)
+                let count = if row.workers == 0 { 0 } else { 2 + n as u32 };
+                (row.name.clone(), count)
             })
             .collect();
         let pools = pool_views(&rows, &requests, cfg);
+        let masters: Vec<i32> = services.iter().filter_map(|s| s.pid).collect();
+        let master_info = services
+            .iter()
+            .filter(|s| s.running)
+            .map(|s| proc::MasterInfo {
+                pid: s.pid.unwrap_or(0),
+                config: s.config.clone(),
+                version: s.version.clone(),
+                ..Default::default()
+            })
+            .collect();
         return Collected {
             error: None,
             requests,
-            masters: vec![4242, 4243],
-            master_info: vec![
-                proc::MasterInfo {
-                    pid: 4242,
-                    config: Some("/etc/php/8.2/fpm/php-fpm.conf".to_string()),
-                    version: Some("8.2".to_string()),
-                },
-                proc::MasterInfo {
-                    pid: 4243,
-                    config: Some("/etc/php/8.3/fpm/php-fpm.conf".to_string()),
-                    version: Some("8.3".to_string()),
-                },
-            ],
+            masters,
+            master_info,
+            services,
             pools,
-            logs: logs::mock(&names).iter().map(LogView::from).collect(),
+            logs: log_views(&logs::mock(&names), &rows),
             config: config_view(cfg),
             machine: proc::machine_memory(),
             php_memory_kb: php_memory_kb(cfg),
@@ -583,6 +742,7 @@ fn collect_with(
                 requests: HashMap::new(),
                 masters: Vec::new(),
                 master_info: Vec::new(),
+                services: Vec::new(),
                 pools: Vec::new(),
                 logs: Vec::new(),
                 config: config_view(cfg),
@@ -591,10 +751,11 @@ fn collect_with(
             }
         }
     };
-    let scan = access::filter_scan(scan, allowed);
+    let scan = access::filter_scan(scan, &sampler.allowed, sampler.uid);
     let masters = scan.masters.clone();
     let master_info = scan.master_info.clone();
-    let rows = data::build_rows(scan, cfg);
+    let services = registry.update(&scan.master_info);
+    let rows = data::build_rows(scan, cfg, &services);
     let names: Vec<String> = rows.iter().map(|r| r.name.clone()).collect();
     let pool_logs = logs::collect(cfg, &names, 100);
     let requests = pool_logs
@@ -602,7 +763,9 @@ fn collect_with(
         .map(|log| {
             (
                 log.name.clone(),
-                tracker.appended(&log.name, log.access_log.as_deref()),
+                sampler
+                    .access
+                    .appended(&log.name, log.access_log.as_deref()),
             )
         })
         .collect();
@@ -612,25 +775,12 @@ fn collect_with(
         requests,
         masters,
         master_info,
+        services,
         pools,
-        logs: pool_logs.iter().map(LogView::from).collect(),
+        logs: log_views(&pool_logs, &rows),
         config: config_view(cfg),
         machine: proc::machine_memory(),
         php_memory_kb: php_memory_kb(cfg),
-    }
-}
-
-impl From<&logs::PoolLogs> for LogView {
-    fn from(l: &logs::PoolLogs) -> LogView {
-        LogView {
-            name: l.name.clone(),
-            php_path: l.php_log.clone(),
-            slow_path: l.slow_log.clone(),
-            access_path: l.access_log.clone(),
-            php: l.php.clone(),
-            slow: l.slow.clone(),
-            access: l.access.clone(),
-        }
     }
 }
 
@@ -652,12 +802,16 @@ fn pool_views(rows: &[Row], requests: &HashMap<String, u32>, cfg: &Config) -> Ve
                             pid: w.pid,
                             state: w.state,
                             rss_kb: w.rss_kb,
+                            start: w.start,
                         })
                         .collect()
                 })
                 .unwrap_or_default();
             PoolView {
                 name: r.name.clone(),
+                pool: r.pool.clone(),
+                service: r.service.clone(),
+                abnormal: r.abnormal,
                 version: r
                     .cfg
                     .as_ref()
@@ -727,22 +881,26 @@ fn config_view(cfg: &Config) -> ConfigView {
     }
 }
 
-/// Routes a request path. Query strings are ignored.
+/// Decodes `%XX` escapes and `+` in a query or form value. Works on bytes:
+/// a stray `%` next to a multi-byte character must not split it.
 fn percent_decode(value: &str) -> String {
     let bytes = value.as_bytes();
+    let hex = |b: u8| (b as char).to_digit(16).map(|d| d as u8);
     let mut out = Vec::with_capacity(bytes.len());
     let mut i = 0;
     while i < bytes.len() {
         match bytes[i] {
-            b'%' if i + 2 < bytes.len() => {
-                let hex = &value[i + 1..i + 3];
-                if let Ok(byte) = u8::from_str_radix(hex, 16) {
-                    out.push(byte);
+            b'%' => match (
+                bytes.get(i + 1).copied().and_then(hex),
+                bytes.get(i + 2).copied().and_then(hex),
+            ) {
+                (Some(high), Some(low)) => {
+                    out.push(high * 16 + low);
                     i += 3;
                     continue;
                 }
-                out.push(bytes[i]);
-            }
+                _ => out.push(b'%'),
+            },
             b'+' => out.push(b' '),
             byte => out.push(byte),
         }
@@ -762,124 +920,527 @@ fn query_value(query: &str, key: &str) -> Option<String> {
     })
 }
 
-pub fn route(state: &State, raw_path: &str) -> Response {
-    let (path, query) = raw_path.split_once('?').unwrap_or((raw_path, ""));
+/// True for the names a browser uses to reach a loopback-only server.
+///
+/// Anything else in the `Host` header means the page was reached through a
+/// foreign name resolving to 127.0.0.1 (DNS rebinding): such a page could
+/// otherwise read the dashboard, and its token, from the visitor's browser.
+fn loopback_host(host: &str) -> bool {
+    let host = host.trim();
+    // Strip the port: `[::1]:8471`, `127.0.0.1:8471`, `localhost:8471`.
+    let name = if let Some(rest) = host.strip_prefix('[') {
+        match rest.split_once(']') {
+            Some((addr, _)) => addr,
+            None => return false,
+        }
+    } else {
+        match host.rsplit_once(':') {
+            Some((name, port)) if port.chars().all(|c| c.is_ascii_digit()) => name,
+            _ => host,
+        }
+    };
+    let name = name.trim_end_matches('.').to_ascii_lowercase();
+    if name == "localhost" {
+        return true;
+    }
+    name.parse::<IpAddr>().is_ok_and(|ip| ip.is_loopback())
+}
+
+/// `http://127.0.0.1:8471` → `127.0.0.1:8471`.
+fn origin_host(origin: &str) -> Option<&str> {
+    let rest = origin
+        .strip_prefix("http://")
+        .or_else(|| origin.strip_prefix("https://"))?;
+    Some(rest.split('/').next().unwrap_or(rest))
+}
+
+/// One parsed HTTP request. Only what the server needs is kept.
+#[derive(Default)]
+pub struct Request {
+    pub method: String,
+    pub path: String,
+    pub host: Option<String>,
+    pub origin: Option<String>,
+    pub token: Option<String>,
+    pub body: String,
+    /// User owning the client end of the connection, when it can be found.
+    pub peer_uid: Option<u32>,
+}
+
+impl Request {
+    #[cfg(test)]
+    fn get(path: &str) -> Request {
+        Request {
+            method: "GET".to_string(),
+            path: path.to_string(),
+            host: Some("127.0.0.1:8471".to_string()),
+            // The operator: the user running the tests.
+            peer_uid: service::own_uid(),
+            ..Default::default()
+        }
+    }
+}
+
+/// Answers a request. Slow work (FastCGI, `systemctl`, signals) is done
+/// without holding the state lock, so the sampler and the other requests are
+/// never blocked behind it.
+pub fn respond(server: &Server, request: &Request) -> Response {
+    if let Some(host) = &request.host {
+        if !loopback_host(host) {
+            return Response::text(
+                403,
+                "forbidden: fpm-monitor only answers on 127.0.0.1 / localhost\n",
+            );
+        }
+    }
+    let (path, query) = request
+        .path
+        .split_once('?')
+        .unwrap_or((request.path.as_str(), ""));
+    match (request.method.as_str(), path) {
+        ("POST", "/api/service") => service_action(server, request),
+        ("GET" | "HEAD", "/api/worker") => worker_route(server, query, request),
+        (_, "/api/service") => {
+            let mut response = Response::text(405, "method not allowed\n");
+            response.allow = "POST";
+            response
+        }
+        ("GET" | "HEAD", _) => route(server, path, query),
+        _ => Response::text(405, "method not allowed\n"),
+    }
+}
+
+fn route(server: &Server, path: &str, query: &str) -> Response {
     match path {
         "/" | "/index.html" => Response::new(
             200,
             "text/html; charset=utf-8",
-            INDEX_HTML.replace("__APP_VERSION__", env!("CARGO_PKG_VERSION")),
+            INDEX_HTML
+                .replace("__APP_VERSION__", env!("CARGO_PKG_VERSION"))
+                .replace(
+                    "__CONTROL_TOKEN__",
+                    if server.control { &server.token } else { "" },
+                ),
         ),
-        "/api/state" => Response::new(200, "application/json; charset=utf-8", state.to_json()),
-        "/api/i18n" => Response::new(200, "application/json; charset=utf-8", i18n_json()),
-        "/api/phpinfo" => {
-            let Some(name) = query_value(query, "pool") else {
-                return Response::new(
-                    200,
-                    "text/plain; charset=utf-8",
-                    "Missing pool: use /api/phpinfo?pool=<name>\n",
-                );
-            };
-            let Some(pool) = state.pools.iter().find(|p| p.name == name) else {
-                return Response::new(
-                    200,
-                    "text/plain; charset=utf-8",
-                    format!("Unknown pool: {name}\n"),
-                );
-            };
-            let refresh = query.split('&').any(|part| part == "refresh=1");
-            let known = state
-                .phpinfo
-                .lock()
-                .unwrap_or_else(|e| e.into_inner())
-                .contains_key(&name);
-            if refresh || !known {
-                // The document comes from this pool's own FastCGI listener.
-                let fresh = phpinfo::collect_pool(&pool.name, pool.listen.as_deref(), state.mock);
-                state
-                    .phpinfo
-                    .lock()
-                    .unwrap_or_else(|e| e.into_inner())
-                    .insert(name.clone(), fresh);
-            }
-            let guard = state.phpinfo.lock().unwrap_or_else(|e| e.into_inner());
-            match guard.get(&name).and_then(|info| info.error.as_ref()) {
-                Some(error) => Response::new(
-                    200,
-                    "text/plain; charset=utf-8",
-                    format!("Unable to read phpinfo(): {error}\n"),
-                ),
-                None => Response::new(
-                    200,
-                    "text/html; charset=utf-8",
-                    guard
-                        .get(&name)
-                        .map(|info| info.html.clone())
-                        .unwrap_or_default(),
-                ),
-            }
-        }
+        "/api/state" => Response::new(200, JSON, lock(&server.state).to_json()),
+        "/api/i18n" => Response::new(200, JSON, i18n_json()),
+        "/api/phpinfo" => phpinfo_route(server, query),
         "/favicon.ico" => Response::new(200, "image/x-icon", FAVICON),
         "/php-logo.png" => Response::image(PHP_LOGO),
         _ => match font_bytes(path) {
             Some(body) => Response::font(body),
-            None => Response::new(404, "text/plain; charset=utf-8", "not found\n"),
+            None => Response::text(404, "not found\n"),
         },
     }
 }
 
-fn handle_conn(mut stream: TcpStream, state: Arc<Mutex<State>>) {
-    let _ = stream.set_read_timeout(Some(Duration::from_secs(5)));
-    let _ = stream.set_write_timeout(Some(Duration::from_secs(5)));
-    let mut reader = match stream.try_clone() {
-        Ok(clone) => BufReader::new(clone),
-        Err(_) => return,
+fn phpinfo_route(server: &Server, query: &str) -> Response {
+    let Some(name) = query_value(query, "pool") else {
+        return Response::text(400, "Missing pool: use /api/phpinfo?pool=<name>\n");
     };
-
-    let mut line = String::new();
-    if reader.read_line(&mut line).unwrap_or(0) == 0 {
-        return;
+    let (real, listen) = {
+        let state = lock(&server.state);
+        match state.pools.iter().find(|p| p.name == name) {
+            Some(pool) => (pool.pool.clone(), pool.listen.clone()),
+            None => return Response::text(404, format!("Unknown pool: {name}\n")),
+        }
+    };
+    let refresh = query.split('&').any(|part| part == "refresh=1");
+    let known = lock(&server.phpinfo).contains_key(&name);
+    if refresh || !known {
+        // The document comes from this pool's own FastCGI listener. The
+        // request can take seconds: no lock is held meanwhile.
+        let fresh = phpinfo::collect_pool(&real, listen.as_deref(), server.mock);
+        lock(&server.phpinfo).insert(name.clone(), fresh);
     }
-    // Drain headers (bounded) until the empty line.
-    for _ in 0..64 {
-        let mut header = String::new();
-        match reader.read_line(&mut header) {
-            Ok(0) => break,
-            Ok(_) if header == "\r\n" || header == "\n" => break,
-            Ok(_) => {}
-            Err(_) => break,
+    let cache = lock(&server.phpinfo);
+    match cache.get(&name) {
+        Some(info) => match &info.error {
+            Some(error) => Response::text(200, format!("Unable to read phpinfo(): {error}\n")),
+            None => Response::new(200, "text/html; charset=utf-8", info.html.clone()),
+        },
+        None => Response::text(404, format!("Unknown pool: {name}\n")),
+    }
+}
+
+/// Everything known about one worker, for its debugging page. Only a PID
+/// currently listed in a visible pool is accepted: the route cannot be used
+/// to inspect arbitrary processes.
+fn worker_route(server: &Server, query: &str, request: &Request) -> Response {
+    let Some(pid) = query_value(query, "pid").and_then(|v| v.parse::<i32>().ok()) else {
+        return Response::failure(400, "missing or invalid pid: use /api/worker?pid=<pid>");
+    };
+    let found = {
+        let state = lock(&server.state);
+        state.pools.iter().find_map(|pool| {
+            let worker = pool.worker_list.iter().find(|w| w.pid == pid)?;
+            let log = state.logs.iter().find(|l| l.name == pool.name);
+            let service = pool
+                .service
+                .as_ref()
+                .and_then(|id| state.services.iter().find(|s| &s.id == id))
+                .map(|s| s.name.clone());
+            Some((
+                pool.clone(),
+                worker.clone(),
+                service,
+                log.map(|l| worker::slow_trace(&l.slow, pid))
+                    .unwrap_or_default(),
+                log.map(|l| worker::log_mentions(&l.php, pid))
+                    .unwrap_or_default(),
+                log.and_then(|l| l.slow_path.clone()),
+            ))
+        })
+    };
+    let Some((pool, view, service, mut slow_trace, log, slow_path)) = found else {
+        return Response::failure(404, "unknown worker");
+    };
+    if server.mock && worker::abnormal(view.state) {
+        slow_trace = [
+            format!("[30-Nov-2026 10:12:04]  [pool {}] pid {pid}", pool.pool),
+            "script_filename = /var/www/api/public/index.php".to_string(),
+            "[0x00007f2c1a815230] execute() /var/www/api/vendor/doctrine/dbal/src/Statement.php:212".to_string(),
+            "[0x00007f2c1a8151a0] fetchOrders() /var/www/api/src/Repository/OrderRepository.php:87".to_string(),
+            "[0x00007f2c1a815090] list() /var/www/api/src/Controller/OrderController.php:41".to_string(),
+            "[0x00007f2c1a815020] handle() /var/www/api/public/index.php:12".to_string(),
+        ]
+        .to_vec();
+    }
+    let mut detail = if server.mock {
+        mock_detail(&view)
+    } else if worker::same_process(pid, view.start) {
+        worker::detail(pid)
+    } else {
+        // The PID now belongs to another process.
+        return Response::failure(404, "unknown worker");
+    };
+    if is_operator(request) == Some(false) {
+        worker::redact(&mut detail);
+    }
+    let opt_num = |v: Option<u64>| v.map(|n| n.to_string()).unwrap_or_else(|| "null".into());
+    let body = format!(
+        "{{\"pid\":{},\"name\":\"{}\",\"pool\":\"{}\",\"service\":{},\"service_name\":{},\
+         \"state\":\"{}\",\"rss_kb\":{},\"abnormal\":{},\"limited\":{},\"command\":{},\"uptime_secs\":{},\
+         \"cpu_secs\":{},\"threads\":{},\"vm_hwm_kb\":{},\"vm_swap_kb\":{},\
+         \"voluntary_switches\":{},\"involuntary_switches\":{},\"cwd\":{},\"syscall\":{},\
+         \"waiting_on\":{},\"kernel_stack\":{},\"files\":{},\"io\":{},\"slow_path\":{},\
+         \"slow_trace\":{},\"log\":{}}}",
+        view.pid,
+        esc(&pool.name),
+        esc(&pool.pool),
+        opt_str(pool.service.as_deref()),
+        opt_str(service.as_deref()),
+        esc(&view.state.to_string()),
+        view.rss_kb,
+        worker::abnormal(view.state),
+        detail.limited,
+        opt_str(detail.command.as_deref()),
+        opt_num(detail.uptime_secs),
+        detail
+            .cpu_secs
+            .map(|v| format!("{v:.2}"))
+            .unwrap_or_else(|| "null".into()),
+        opt_num(detail.threads),
+        opt_num(detail.vm_hwm_kb),
+        opt_num(detail.vm_swap_kb),
+        opt_num(detail.voluntary_switches),
+        opt_num(detail.involuntary_switches),
+        opt_str(detail.cwd.as_deref()),
+        opt_str(detail.syscall.as_deref()),
+        opt_str(detail.waiting_on.as_deref()),
+        strings_json(&detail.kernel_stack),
+        pairs_json(&detail.files),
+        pairs_json(&detail.io),
+        opt_str(slow_path.as_deref()),
+        strings_json(&slow_trace),
+        strings_json(&log),
+    );
+    Response::new(200, JSON, body)
+}
+
+/// Demo data for the worker page.
+fn mock_detail(view: &WorkerView) -> worker::Detail {
+    let pair = |a: &str, b: &str| (a.to_string(), b.to_string());
+    let database = "TCP 172.18.0.2:50000 → 172.18.0.3:3306";
+    // An NFS export: the classic reason for a worker waiting in state D.
+    let export = "/mnt/nfs/exports/orders.csv";
+    worker::Detail {
+        limited: false,
+        command: Some("php-fpm: pool api".to_string()),
+        uptime_secs: Some(3_725),
+        cpu_secs: Some(12.4),
+        threads: Some(1),
+        vm_hwm_kb: Some(view.rss_kb.max(0) as u64 + 2_048),
+        vm_swap_kb: Some(0),
+        voluntary_switches: Some(18_204),
+        involuntary_switches: Some(312),
+        cwd: Some("/var/www/api/public".to_string()),
+        syscall: Some(
+            match view.state {
+                'D' => "pread64 (#17)",
+                'R' => "running (user space)",
+                _ => "accept (#43)",
+            }
+            .to_string(),
+        ),
+        waiting_on: Some(match view.state {
+            'D' => format!("fd 9 → {export}"),
+            'R' => format!("fd 7 → {database}"),
+            _ => "fd 0 → TCP listening on 0.0.0.0:9001".to_string(),
+        }),
+        kernel_stack: Vec::new(),
+        files: vec![
+            pair("0", "TCP listening on 0.0.0.0:9001"),
+            pair("1", "/dev/null"),
+            pair("2", "/var/log/php-fpm.log"),
+            pair("7", database),
+            pair("9", export),
+        ],
+        io: vec![pair("rchar", "48211034"), pair("wchar", "9120443")],
+    }
+}
+
+/// Runs a service action. Refused unless `--control` was given, the request
+/// comes from the dashboard itself (loopback `Host`, same-site `Origin`) and
+/// it carries the token embedded in the page.
+fn service_action(server: &Server, request: &Request) -> Response {
+    if !server.control {
+        return Response::failure(
+            403,
+            "service control is disabled: start fpm-monitor with --control",
+        );
+    }
+    if !request.host.as_deref().is_some_and(loopback_host) {
+        return Response::failure(403, "missing or foreign Host header");
+    }
+    if let Some(origin) = &request.origin {
+        if !origin_host(origin).is_some_and(loopback_host) {
+            return Response::failure(403, "cross-origin request refused");
         }
     }
-
-    let mut parts = line.split_whitespace();
-    let method = parts.next().unwrap_or("");
-    let path = parts.next().unwrap_or("");
-    if method.is_empty() || path.is_empty() {
-        let _ = write_response(
-            &mut stream,
-            &Response::new(400, "text/plain; charset=utf-8", "bad request\n"),
-            false,
+    // The token only proves the request comes from the dashboard page, which
+    // any local user can load: the user behind the connection is checked too,
+    // and a connection whose owner cannot be found is refused.
+    if is_operator(request) == Some(false) {
+        return Response::failure(
+            403,
+            "service actions are reserved to the user running fpm-monitor",
         );
-        return;
     }
-    if method != "GET" && method != "HEAD" {
-        let _ = write_response(
-            &mut stream,
-            &Response::new(405, "text/plain; charset=utf-8", "method not allowed\n"),
-            false,
-        );
-        return;
+    let token_ok = request
+        .token
+        .as_deref()
+        .is_some_and(|sent| !server.token.is_empty() && sent == server.token);
+    if !token_ok {
+        return Response::failure(403, "missing or invalid control token: reload the page");
     }
-
-    let response = {
-        let guard = state.lock().unwrap_or_else(|e| e.into_inner());
-        route(&guard, path)
+    let Some(action) = query_value(&request.body, "action").and_then(|a| Action::parse(&a)) else {
+        return Response::failure(400, "unknown action");
     };
-    let _ = write_response(&mut stream, &response, method == "HEAD");
+    let id = query_value(&request.body, "id").unwrap_or_default();
+    let Some(target) = lock(&server.registry).find(&id) else {
+        return Response::failure(404, "unknown service");
+    };
+    if let Err(reason) = target.can(action) {
+        return Response::failure(409, reason);
+    }
+    let result = if server.mock {
+        lock(&server.registry).mock_execute(&target, action)
+    } else {
+        // Can take up to a minute and a half: no lock is held.
+        service::execute(&target, action)
+    };
+    // Leave a trace of who-did-what on the monitor's own output.
+    match &result {
+        Ok(_) => eprintln!("fpm-monitor: {} {}: ok", action.as_str(), target.name),
+        Err(e) => eprintln!("fpm-monitor: {} {}: {e}", action.as_str(), target.name),
+    }
+    match result {
+        Ok(message) => Response::new(
+            200,
+            JSON,
+            format!("{{\"ok\":true,\"message\":\"{}\"}}", esc(&message)),
+        ),
+        Err(error) => Response::failure(500, &error),
+    }
+}
+
+/// Users allowed to act on services: the one running the monitor, root, and
+/// the one who started it through `sudo`.
+fn operator_uids() -> Vec<u32> {
+    let mut uids = vec![0];
+    uids.extend(service::own_uid());
+    uids.extend(
+        std::env::var("SUDO_UID")
+            .ok()
+            .and_then(|v| v.parse::<u32>().ok()),
+    );
+    uids
+}
+
+/// Whether the client is the operator. `Some(false)` also covers a Linux
+/// connection whose owner cannot be found (fail closed); `None` only where the
+/// platform gives no way to tell (macOS, BSD), as documented in SECURITY.md.
+fn is_operator(request: &Request) -> Option<bool> {
+    if cfg!(target_os = "linux") || cfg!(test) {
+        Some(
+            request
+                .peer_uid
+                .is_some_and(|uid| operator_uids().contains(&uid)),
+        )
+    } else {
+        None
+    }
+}
+
+/// `127.0.0.1:8471`, `[::1]:8471`: the notation `worker::decode_addr` uses.
+#[cfg(any(target_os = "linux", test))]
+fn addr_text(addr: std::net::SocketAddr) -> String {
+    let port = addr.port();
+    match addr.ip() {
+        IpAddr::V4(v4) => format!("{v4}:{port}"),
+        IpAddr::V6(v6) => match v6.to_ipv4_mapped() {
+            Some(v4) => format!("{v4}:{port}"),
+            None => format!("[{v6}]:{port}"),
+        },
+    }
+}
+
+/// UID owning the client socket of a loopback connection, from the kernel
+/// socket tables. `None` when it cannot be told (connection forwarded from
+/// another network namespace, ambiguous table).
+#[cfg(target_os = "linux")]
+fn peer_uid(stream: &TcpStream) -> Option<u32> {
+    let client = addr_text(stream.peer_addr().ok()?);
+    let server = addr_text(stream.local_addr().ok()?);
+    let mut table = String::new();
+    for path in ["/proc/net/tcp", "/proc/net/tcp6"] {
+        if let Ok(text) = fs::read_to_string(path) {
+            table.push_str(&text);
+        }
+    }
+    find_socket_uid(&table, &client, &server)
+}
+
+#[cfg(not(target_os = "linux"))]
+fn peer_uid(_stream: &TcpStream) -> Option<u32> {
+    None
+}
+
+/// Owner of the established socket going from `client` to `server` (full
+/// addresses and ports). Anything but exactly one match is refused.
+#[cfg(any(target_os = "linux", test))]
+fn find_socket_uid(table: &str, client: &str, server: &str) -> Option<u32> {
+    let mut found = table.lines().filter_map(|line| {
+        let f: Vec<&str> = line.split_whitespace().collect();
+        let established = f.get(3) == Some(&"01");
+        let local = worker::decode_addr(f.get(1)?)?;
+        let remote = worker::decode_addr(f.get(2)?)?;
+        if established && local == client && remote == server {
+            f.get(7)?.parse::<u32>().ok()
+        } else {
+            None
+        }
+    });
+    let uid = found.next()?;
+    match found.next() {
+        Some(_) => None,
+        None => Some(uid),
+    }
+}
+
+/// Largest request head (request line + headers) and body accepted.
+const MAX_HEAD: u64 = 16 * 1024;
+const MAX_BODY: usize = 4 * 1024;
+
+/// Reads one request. `Err` carries the response to send for a malformed or
+/// oversized one. Reads are bounded: a client cannot make the server buffer
+/// an endless line.
+fn read_request(stream: &TcpStream) -> Result<Request, Response> {
+    let bad = || Response::text(400, "bad request\n");
+    let clone = stream.try_clone().map_err(|_| bad())?;
+    let mut reader = BufReader::new(clone.take(MAX_HEAD));
+
+    let mut line = String::new();
+    if reader.read_line(&mut line).map_err(|_| bad())? == 0 {
+        return Err(bad());
+    }
+    let mut parts = line.split_whitespace();
+    let mut request = Request {
+        method: parts.next().unwrap_or("").to_string(),
+        path: parts.next().unwrap_or("").to_string(),
+        ..Default::default()
+    };
+    if request.method.is_empty() || !request.path.starts_with('/') {
+        return Err(bad());
+    }
+
+    let mut length = 0usize;
+    loop {
+        let mut header = String::new();
+        match reader.read_line(&mut header) {
+            // The head did not fit in MAX_HEAD.
+            Ok(0) => return Err(Response::text(431, "request header fields too large\n")),
+            Ok(_) if header == "\r\n" || header == "\n" => break,
+            Ok(_) => {}
+            Err(_) => return Err(bad()),
+        }
+        let Some((name, value)) = header.split_once(':') else {
+            continue;
+        };
+        let value = value.trim().to_string();
+        match name.trim().to_ascii_lowercase().as_str() {
+            "host" => request.host = Some(value),
+            "origin" => request.origin = Some(value),
+            "x-fpm-monitor-token" => request.token = Some(value),
+            "content-length" => length = value.parse().map_err(|_| bad())?,
+            _ => {}
+        }
+    }
+    if length > MAX_BODY {
+        return Err(Response::text(413, "request body too large\n"));
+    }
+    if length > 0 {
+        let mut body = vec![0u8; length];
+        reader.get_mut().set_limit(length as u64);
+        reader.read_exact(&mut body).map_err(|_| bad())?;
+        request.body = String::from_utf8_lossy(&body).into_owned();
+    }
+    Ok(request)
+}
+
+fn handle_conn(mut stream: TcpStream, server: &Server) {
+    let _ = stream.set_read_timeout(Some(Duration::from_secs(5)));
+    let _ = stream.set_write_timeout(Some(Duration::from_secs(5)));
+    match read_request(&stream) {
+        Ok(mut request) => {
+            let path = request.path.split('?').next().unwrap_or("");
+            if request.method == "POST" || path == "/api/worker" {
+                request.peer_uid = peer_uid(&stream);
+            }
+            let response = respond(server, &request);
+            let _ = write_response(&mut stream, &response, request.method == "HEAD");
+        }
+        Err(response) => {
+            let _ = write_response(&mut stream, &response, false);
+            // Lingering close: closing with unread input resets the
+            // connection, and the client would never see the answer.
+            let _ = stream.shutdown(std::net::Shutdown::Write);
+            let _ = stream.set_read_timeout(Some(Duration::from_millis(500)));
+            let mut sink = [0u8; 8192];
+            let mut left = 1usize << 20;
+            while left > 0 {
+                match stream.read(&mut sink) {
+                    Ok(0) | Err(_) => break,
+                    Ok(n) => left = left.saturating_sub(n),
+                }
+            }
+        }
+    }
 }
 
 fn write_response(stream: &mut TcpStream, response: &Response, head: bool) -> std::io::Result<()> {
-    let mut out: Vec<u8> = Vec::with_capacity(response.body.len() + 128);
+    let mut out: Vec<u8> = Vec::with_capacity(response.body.len() + 256);
     out.extend_from_slice(
         format!("HTTP/1.1 {} {}\r\n", response.status, response.reason()).as_bytes(),
     );
@@ -888,14 +1449,15 @@ fn write_response(stream: &mut TcpStream, response: &Response, head: bool) -> st
     }
     out.extend_from_slice(
         format!(
-            "Content-Length: {}\r\nCache-Control: {}\r\nConnection: close\r\n",
+            "Content-Length: {}\r\nCache-Control: {}\r\nConnection: close\r\n\
+             X-Content-Type-Options: nosniff\r\nX-Frame-Options: SAMEORIGIN\r\n",
             response.body.len(),
             response.cache
         )
         .as_bytes(),
     );
     if response.status == 405 {
-        out.extend_from_slice(b"Allow: GET, HEAD\r\n");
+        out.extend_from_slice(format!("Allow: {}\r\n", response.allow).as_bytes());
     }
     out.extend_from_slice(b"\r\n");
     if !head {
@@ -1017,6 +1579,40 @@ fn labels_json(l: &i18n::Labels) -> String {
         ("collection_error", l.collection_error),
         ("cannot_reach", l.cannot_reach),
         ("refresh", l.refresh),
+        ("legend", l.legend),
+        ("service", l.service),
+        ("svc_start", l.svc_start),
+        ("svc_stop", l.svc_stop),
+        ("svc_restart", l.svc_restart),
+        ("svc_reload", l.svc_reload),
+        ("svc_stopped", l.svc_stopped),
+        ("svc_command", l.svc_command),
+        ("svc_none", l.svc_none),
+        ("svc_confirm", l.svc_confirm),
+        ("svc_failed", l.svc_failed),
+        ("svc_done", l.svc_done),
+        ("svc_control_off", l.svc_control_off),
+        ("st_r", l.st_r),
+        ("st_s", l.st_s),
+        ("st_d", l.st_d),
+        ("st_z", l.st_z),
+        ("st_t", l.st_t),
+        ("worker", l.worker),
+        ("back", l.back),
+        ("w_state", l.w_state),
+        ("w_uptime", l.w_uptime),
+        ("w_activity", l.w_activity),
+        ("w_open_files", l.w_open_files),
+        ("w_slow_trace", l.w_slow_trace),
+        ("w_gone", l.w_gone),
+        ("w_limited", l.w_limited),
+        ("search", l.search),
+        ("http_status", l.http_status),
+        ("lines_shown", l.lines_shown),
+        ("fullscreen", l.fullscreen),
+        ("exit_fullscreen", l.exit_fullscreen),
+        ("open_popup", l.open_popup),
+        ("move_graph", l.move_graph),
     ];
     let items: Vec<String> = pairs
         .iter()
@@ -1052,30 +1648,68 @@ fn pairs_json(pairs: &[(String, String)]) -> String {
     format!("[{}]", items.join(","))
 }
 
+fn service_json(s: &Service) -> String {
+    let actions: Vec<String> = Action::ALL
+        .iter()
+        .map(|action| {
+            // `null` when the action is available, the reason otherwise.
+            let reason = s.can(*action).err();
+            format!("\"{}\":{}", action.as_str(), opt_str(reason))
+        })
+        .collect();
+    format!(
+        "{{\"id\":\"{}\",\"name\":\"{}\",\"kind\":\"{}\",\"unit\":{},\"pid\":{},\
+         \"nspid\":{},\"version\":{},\"config\":{},\"exe\":{},\"parent\":{},\
+         \"container\":{},\"running\":{},\"actions\":{{{}}}}}",
+        esc(&s.id),
+        esc(&s.name),
+        s.kind.as_str(),
+        opt_str(s.unit.as_deref()),
+        s.pid
+            .map(|p| p.to_string())
+            .unwrap_or_else(|| "null".into()),
+        s.nspid
+            .map(|p| p.to_string())
+            .unwrap_or_else(|| "null".into()),
+        opt_str(s.version.as_deref()),
+        opt_str(s.config.as_deref()),
+        opt_str(s.exe.as_deref()),
+        opt_str(s.parent.as_deref()),
+        s.container(),
+        s.running,
+        actions.join(",")
+    )
+}
+
 fn pool_json(p: &PoolView) -> String {
     let workers: Vec<String> = p
         .worker_list
         .iter()
         .map(|w| {
             format!(
-                "{{\"pid\":{},\"state\":\"{}\",\"rss_kb\":{}}}",
+                "{{\"pid\":{},\"state\":\"{}\",\"rss_kb\":{},\"abnormal\":{}}}",
                 w.pid,
                 esc(&w.state.to_string()),
-                w.rss_kb
+                w.rss_kb,
+                worker::abnormal(w.state)
             )
         })
         .collect();
     format!(
-        "{{\"name\":\"{}\",\"version\":{},\"pm\":{},\"listen\":{},\"workers\":{},\"running\":{},\"idle\":{},\
+        "{{\"name\":\"{}\",\"pool\":\"{}\",\"service\":{},\"version\":{},\"pm\":{},\"listen\":{},\
+         \"workers\":{},\"running\":{},\"idle\":{},\"abnormal\":{},\
          \"backlog\":{},\"backlog_max\":{},\"max_children\":{},\"max_requests\":{},\
          \"min_spare\":{},\"max_spare\":{},\"memory_kb\":{},\"memory_limit_kb\":{},\"requests\":{},\"worker_list\":[{}]}}",
         esc(&p.name),
+        esc(&p.pool),
+        opt_str(p.service.as_deref()),
         opt_str(p.version.as_deref()),
         opt_str(p.pm.as_deref()),
         opt_str(p.listen.as_deref()),
         p.workers,
         p.running,
         p.idle,
+        p.abnormal,
         opt_u32(p.backlog),
         opt_u32(p.backlog_max),
         opt_u32(p.max_children),
@@ -1093,9 +1727,12 @@ fn pool_json(p: &PoolView) -> String {
 
 fn log_json(l: &LogView) -> String {
     format!(
-        "{{\"name\":\"{}\",\"php_path\":{},\"slow_path\":{},\"access_path\":{},\
+        "{{\"name\":\"{}\",\"pool\":\"{}\",\"service\":{},\
+         \"php_path\":{},\"slow_path\":{},\"access_path\":{},\
          \"php\":{},\"slow\":{},\"access\":{}}}",
         esc(&l.name),
+        esc(&l.pool),
+        opt_str(l.service.as_deref()),
         opt_str(l.php_path.as_deref()),
         opt_str(l.slow_path.as_deref()),
         opt_str(l.access_path.as_deref()),
@@ -1105,7 +1742,6 @@ fn log_json(l: &LogView) -> String {
     )
 }
 
-/// Tiny helper used to keep the mock log collection readable.
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -1116,13 +1752,48 @@ mod tests {
         State::new(collect(&data::mock_config(), true), 1, true)
     }
 
+    fn mock_server(control: bool) -> Server {
+        let mut sampler = Sampler {
+            cfg: data::mock_config(),
+            allowed: None,
+            uid: None,
+            mock: true,
+            access: AccessTracker::default(),
+        };
+        Server::new(&mut sampler, 1, control)
+    }
+
+    /// GET on a read-only mock server.
+    fn route(_state: &State, path: &str) -> Response {
+        respond(&mock_server(false), &Request::get(path))
+    }
+
+    fn post(server: &Server, body: &str, token: Option<&str>) -> Response {
+        respond(
+            server,
+            &Request {
+                method: "POST".to_string(),
+                path: "/api/service".to_string(),
+                host: Some("127.0.0.1:8471".to_string()),
+                origin: Some("http://127.0.0.1:8471".to_string()),
+                token: token.map(str::to_string),
+                body: body.to_string(),
+                peer_uid: service::own_uid(),
+            },
+        )
+    }
+
+    fn body(response: &Response) -> String {
+        String::from_utf8_lossy(&response.body).into_owned()
+    }
+
     fn http_get(request: &str) -> String {
         let listener = TcpListener::bind("127.0.0.1:0").unwrap();
         let addr = listener.local_addr().unwrap();
-        let state = Arc::new(Mutex::new(mock_state()));
+        let shared = Arc::new(mock_server(false));
         let server = thread::spawn(move || {
             let (stream, _) = listener.accept().unwrap();
-            handle_conn(stream, state);
+            handle_conn(stream, &shared);
         });
         let mut stream = TcpStream::connect(addr).unwrap();
         stream.write_all(request.as_bytes()).unwrap();
@@ -1246,6 +1917,7 @@ mod tests {
             requests: HashMap::new(),
             masters: Vec::new(),
             master_info: Vec::new(),
+            services: Vec::new(),
             pools: Vec::new(),
             logs: Vec::new(),
             config: config_view(&cfg),
@@ -1288,15 +1960,46 @@ mod tests {
         assert!(response.contains("data.machine_available_kb"));
         assert!(response.contains("data.php_memory_kb"));
         assert!(response.contains("function flameColor"));
+        // Services, their action buttons, the three-level log selection, the
+        // worker links with their legend and the worker page.
+        assert!(response.contains("function updateServiceRow"));
+        assert!(response.contains("svc-btn"));
+        let service = response.find("id=\"logServiceSelect\"").unwrap();
+        let pool = response.find("id=\"logPoolSelect\"").unwrap();
+        assert!(
+            service < pool,
+            "the service list comes before the pool list"
+        );
+        assert!(response.contains("item.href = \"#worker/\" + worker.pid"));
+        assert!(response.contains("function stateLegend"));
+        assert!(response.contains("data-panel=\"worker\""));
+        assert!(response.contains("X-FPM-Monitor-Token"));
+        assert!(!response.contains("__CONTROL_TOKEN__"));
+        // Search for every kind of log, HTTP status filter for access logs.
+        assert!(response.contains("search.type = \"search\""));
+        assert!(response.contains("multiSelect(\"status\", t(\"http_status\")"));
+        assert!(response.contains("function accessStatus"));
         assert!(!response.contains("id=\"tab-info\""));
         assert!(
             !response.contains("<kbd"),
             "the shortcut badges were removed"
         );
         assert!(
-            !response.contains("grid-template-columns: repeat(2"),
+            response.contains(
+                "header.menu-open nav {\n      display: flex;\n      flex-direction: column;"
+            ),
             "the compact menu must show one item per line"
         );
+        // Graphs: one summary card per chart, a responsive grid, full screen.
+        assert!(response.contains("function renderGraphSummary"));
+        assert!(response.contains(".graphs { grid-template-columns: repeat(2, minmax(0, 1fr)); }"));
+        assert!(response.contains(".graphs { grid-template-columns: repeat(4, minmax(0, 1fr)); }"));
+        assert!(response.contains("function toggleGraphFullscreen"));
+        // Each chart can be opened alone in a window and moved by drag and
+        // drop; the order is kept in localStorage.
+        assert!(response.contains("function openGraphPopup"));
+        assert!(response.contains("#graph/"));
+        assert!(response.contains("const GRAPH_ORDER_KEY = \"fpm-monitor.graphOrder\""));
     }
 
     #[test]
@@ -1351,8 +2054,8 @@ mod tests {
         assert!(body.contains("pool www"), "phpinfo must come from the pool");
         assert!(!body.contains("X-Powered-By"));
         assert_eq!(route(&state, "/api/phpinfo?pool=www&refresh=1").status, 200);
-        assert_eq!(route(&state, "/api/phpinfo").status, 200);
-        assert_eq!(route(&state, "/api/phpinfo?pool=nope").status, 200);
+        assert_eq!(route(&state, "/api/phpinfo").status, 400);
+        assert_eq!(route(&state, "/api/phpinfo?pool=nope").status, 404);
     }
 
     #[test]
@@ -1366,6 +2069,309 @@ mod tests {
             Some("www api")
         );
         assert_eq!(query_value("x=1", "pool"), None);
+        // Malformed escapes are kept as-is, even next to multi-byte text.
+        assert_eq!(percent_decode("%a\u{e9}"), "%a\u{e9}");
+        assert_eq!(percent_decode("100%"), "100%");
+        assert_eq!(percent_decode("%zz%41"), "%zzA");
+        assert_eq!(percent_decode("caf%C3%A9"), "caf\u{e9}");
+    }
+
+    #[test]
+    fn only_loopback_hosts_are_served() {
+        for host in [
+            "127.0.0.1",
+            "127.0.0.1:8471",
+            "localhost:8471",
+            "LOCALHOST",
+            "localhost.:80",
+            "[::1]:8471",
+            "127.8.9.10:1",
+        ] {
+            assert!(loopback_host(host), "{host}");
+        }
+        for host in [
+            "evil.example:8471",
+            "192.168.1.10:8471",
+            "127.0.0.1.evil.example",
+            "localhost.evil.example",
+            "[::2]:8471",
+            "[::1",
+            "",
+        ] {
+            assert!(!loopback_host(host), "{host}");
+        }
+        assert_eq!(origin_host("http://localhost:8471"), Some("localhost:8471"));
+        assert_eq!(origin_host("https://evil.example/x"), Some("evil.example"));
+        assert_eq!(origin_host("null"), None);
+
+        // DNS rebinding: a foreign name pointing at 127.0.0.1 gets nothing.
+        let server = mock_server(true);
+        let mut rebound = Request::get("/");
+        rebound.host = Some("evil.example:8471".to_string());
+        let response = respond(&server, &rebound);
+        assert_eq!(response.status, 403);
+        assert!(!body(&response).contains(&server.token));
+        // A client that sends no Host at all is not a browser.
+        let mut bare = Request::get("/api/state");
+        bare.host = None;
+        assert_eq!(respond(&server, &bare).status, 200);
+    }
+
+    #[test]
+    fn state_groups_pools_under_services() {
+        let json = mock_state().to_json();
+        assert!(json.contains("\"control\":false"));
+        assert!(json.contains("\"services\":[{\"id\":\"cmd:/etc/php/8.3/fpm/php-fpm.conf\""));
+        assert!(json.contains("\"kind\":\"systemd\""));
+        assert!(json.contains("\"kind\":\"command\""));
+        assert!(json.contains("\"parent\":\"tini\""));
+        assert!(json.contains("\"service\":\"systemd:php8.2-fpm.service\""));
+        assert!(json.contains(
+            "\"actions\":{\"start\":\"already running\",\"stop\":null,\"restart\":null,\"reload\":null}"
+        ));
+        // The demo has one worker in state D, flagged for the red display.
+        assert!(json.contains("\"pid\":19700,\"state\":\"D\",\"rss_kb\":22000,\"abnormal\":true"));
+        assert!(json.contains("\"idle\":1,\"abnormal\":1,"));
+        assert!(!json.contains("stuck"));
+        // Logs carry the real pool name and the service for the drop-downs.
+        assert!(json.contains("\"name\":\"api\",\"pool\":\"api\",\"service\":\"cmd:"));
+    }
+
+    #[test]
+    fn service_actions_are_off_by_default() {
+        let server = mock_server(false);
+        let page = body(&respond(&server, &Request::get("/")));
+        assert!(page.contains("const CONTROL_TOKEN = \"\";"));
+        assert!(!page.contains(&server.token));
+        let response = post(
+            &server,
+            "id=systemd%3Aphp8.2-fpm.service&action=stop",
+            Some(&server.token),
+        );
+        assert_eq!(response.status, 403);
+        assert!(body(&response).contains("--control"));
+        assert!(
+            lock(&server.registry)
+                .find("systemd:php8.2-fpm.service")
+                .unwrap()
+                .running
+        );
+    }
+
+    #[test]
+    fn service_actions_need_the_page_token_and_a_local_origin() {
+        let server = mock_server(true);
+        let stop = "id=systemd%3Aphp8.2-fpm.service&action=stop";
+        let token = server.token.clone();
+        assert_eq!(token.len(), 32);
+        assert!(body(&respond(&server, &Request::get("/"))).contains(&token));
+
+        assert_eq!(post(&server, stop, None).status, 403);
+        assert_eq!(post(&server, stop, Some("wrong")).status, 403);
+        assert_eq!(post(&server, stop, Some("")).status, 403);
+
+        let mut foreign = Request {
+            method: "POST".to_string(),
+            path: "/api/service".to_string(),
+            host: Some("127.0.0.1:8471".to_string()),
+            origin: Some("https://evil.example".to_string()),
+            token: Some(token.clone()),
+            body: stop.to_string(),
+            peer_uid: service::own_uid(),
+        };
+        assert_eq!(respond(&server, &foreign).status, 403);
+        foreign.origin = None;
+        foreign.host = None;
+        assert_eq!(respond(&server, &foreign).status, 403);
+
+        // Another local user, even with the token read from the page.
+        let mut other_user = Request {
+            method: "POST".to_string(),
+            path: "/api/service".to_string(),
+            host: Some("127.0.0.1:8471".to_string()),
+            token: Some(token.clone()),
+            body: stop.to_string(),
+            peer_uid: Some(4_000_000),
+            ..Default::default()
+        };
+        let refused = respond(&server, &other_user);
+        assert_eq!(refused.status, 403);
+        assert!(body(&refused).contains("reserved to the user"));
+        // Owner not found: refused too (fail closed).
+        other_user.peer_uid = None;
+        assert_eq!(respond(&server, &other_user).status, 403);
+        assert!(operator_uids().contains(&0));
+
+        // Nothing above went through.
+        assert!(
+            lock(&server.registry)
+                .find("systemd:php8.2-fpm.service")
+                .unwrap()
+                .running
+        );
+
+        let get = respond(&server, &Request::get("/api/service"));
+        assert_eq!(get.status, 405);
+        assert_eq!(get.allow, "POST");
+    }
+
+    #[test]
+    fn service_actions_run_and_show_in_the_next_sample() {
+        let server = mock_server(true);
+        let token = server.token.clone();
+        let id = "id=systemd%3Aphp8.2-fpm.service";
+
+        assert_eq!(
+            post(&server, &format!("{id}&action=explode"), Some(&token)).status,
+            400
+        );
+        assert_eq!(
+            post(&server, "id=nope&action=stop", Some(&token)).status,
+            404
+        );
+        // Already running: refused before anything is attempted.
+        let start = post(&server, &format!("{id}&action=start"), Some(&token));
+        assert_eq!(start.status, 409);
+        assert!(body(&start).contains("already running"));
+
+        let stop = post(&server, &format!("{id}&action=stop"), Some(&token));
+        assert_eq!(stop.status, 200, "{}", body(&stop));
+        assert!(body(&stop).contains("\"ok\":true"));
+
+        let mut sampler = Sampler {
+            cfg: data::mock_config(),
+            allowed: None,
+            uid: None,
+            mock: true,
+            access: AccessTracker::default(),
+        };
+        server.sample(&mut sampler);
+        let json = lock(&server.state).to_json();
+        assert!(json.contains("\"control\":true"));
+        assert!(json.contains("\"name\":\"php8.2-fpm.service\",\"kind\":\"systemd\",\"unit\":\"php8.2-fpm.service\",\"pid\":null"));
+        assert!(json.contains("\"running\":false"));
+        // Its pools stay listed, without workers.
+        assert!(json.contains("\"name\":\"www\",\"pool\":\"www\",\"service\":\"systemd:php8.2-fpm.service\",\"version\":\"8.2\",\"pm\":\"static\",\"listen\":\"9000\",\"workers\":0"));
+        assert!(json.contains("\"masters\":[4243]"));
+
+        assert_eq!(
+            post(&server, &format!("{id}&action=reload"), Some(&token)).status,
+            409
+        );
+        assert_eq!(
+            post(&server, &format!("{id}&action=start"), Some(&token)).status,
+            200
+        );
+        assert!(
+            lock(&server.registry)
+                .find("systemd:php8.2-fpm.service")
+                .unwrap()
+                .running
+        );
+    }
+
+    #[test]
+    fn connection_owner_needs_the_exact_established_socket() {
+        let head = "  sl  local_address rem_address   st tx_queue rx_queue tr tm->when retrnsmt   uid  timeout inode\n";
+        let listen = "   0: 0100007F:2117 00000000:0000 0A 00000000:00000000 00:00000000 00000000  1000 0 11 1\n";
+        let client = "   1: 0100007F:C350 0100007F:2117 01 00000000:00000000 00:00000000 00000000    33 0 12 1\n";
+        let server = "   2: 0100007F:2117 0100007F:C350 01 00000000:00000000 00:00000000 00000000  1000 0 13 1\n";
+        let table = format!("{head}{listen}{client}{server}");
+        assert_eq!(
+            find_socket_uid(&table, "127.0.0.1:50000", "127.0.0.1:8471"),
+            Some(33)
+        );
+        // Same ports, another address: not the connection being served.
+        assert_eq!(
+            find_socket_uid(&table, "127.0.0.2:50000", "127.0.0.1:8471"),
+            None
+        );
+        // A socket that is not established does not count.
+        let closing = client.replace(" 01 ", " 08 ");
+        assert_eq!(
+            find_socket_uid(
+                &format!("{head}{closing}"),
+                "127.0.0.1:50000",
+                "127.0.0.1:8471"
+            ),
+            None
+        );
+        // Ambiguous: two matching entries, nobody is trusted.
+        let twice = format!("{head}{client}{}", client.replace(" 33 ", " 0 "));
+        assert_eq!(
+            find_socket_uid(&twice, "127.0.0.1:50000", "127.0.0.1:8471"),
+            None
+        );
+        assert_eq!(
+            addr_text("127.0.0.1:8471".parse().unwrap()),
+            "127.0.0.1:8471"
+        );
+        assert_eq!(addr_text("[::1]:8471".parse().unwrap()), "[::1]:8471");
+        assert_eq!(
+            addr_text("[::ffff:127.0.0.1]:8471".parse().unwrap()),
+            "127.0.0.1:8471"
+        );
+    }
+
+    #[test]
+    fn worker_details_are_for_the_operator_only() {
+        let server = mock_server(false);
+        let mut stranger = Request::get("/api/worker?pid=19700");
+        stranger.peer_uid = Some(4_000_000);
+        let json = body(&respond(&server, &stranger));
+        assert!(json.contains("\"limited\":true"));
+        assert!(json.contains("\"files\":[]"));
+        assert!(!json.contains("3306"));
+        assert!(json.contains("\"cwd\":null"));
+        stranger.peer_uid = None;
+        assert!(body(&respond(&server, &stranger)).contains("\"files\":[]"));
+    }
+
+    #[test]
+    fn worker_page_data() {
+        let server = mock_server(false);
+        let stuck = respond(&server, &Request::get("/api/worker?pid=19700"));
+        assert_eq!(stuck.status, 200);
+        assert_eq!(stuck.content_type, JSON);
+        let json = body(&stuck);
+        assert!(json.contains("\"pid\":19700"));
+        assert!(json.contains("\"pool\":\"api\""));
+        assert!(json.contains("\"service_name\":\"php-fpm8.3\""));
+        assert!(json.contains("\"state\":\"D\""));
+        assert!(json.contains("\"abnormal\":true"));
+        assert!(json.contains("\"syscall\":\"pread64 (#17)\""));
+        assert!(json.contains("/mnt/nfs/exports/orders.csv"));
+        assert!(json.contains("172.18.0.3:3306"));
+        assert!(json.contains("\"files\":[[\"0\","));
+
+        // Only workers of a visible pool can be inspected.
+        assert_eq!(
+            respond(&server, &Request::get("/api/worker?pid=1")).status,
+            404
+        );
+        assert_eq!(
+            respond(&server, &Request::get("/api/worker?pid=abc")).status,
+            400
+        );
+        assert_eq!(respond(&server, &Request::get("/api/worker")).status, 400);
+    }
+
+    #[test]
+    fn oversized_and_malformed_requests_are_rejected() {
+        let long = format!(
+            "GET /{} HTTP/1.1\r\nHost: localhost\r\n\r\n",
+            "a".repeat(40_000)
+        );
+        assert!(http_get(&long).starts_with("HTTP/1.1 431 "));
+        let big_body =
+            "POST /api/service HTTP/1.1\r\nHost: localhost\r\nContent-Length: 999999\r\n\r\n";
+        assert!(http_get(big_body).starts_with("HTTP/1.1 413 "));
+        assert!(http_get("GET nope HTTP/1.1\r\n\r\n").starts_with("HTTP/1.1 400 "));
+        let rebound = http_get("GET / HTTP/1.1\r\nHost: evil.example\r\n\r\n");
+        assert!(rebound.starts_with("HTTP/1.1 403 Forbidden\r\n"));
+        let ok = http_get("GET / HTTP/1.1\r\nHost: localhost:8471\r\n\r\n");
+        assert!(ok.contains("X-Frame-Options: SAMEORIGIN"));
+        assert!(ok.contains("X-Content-Type-Options: nosniff"));
     }
 
     #[test]
@@ -1403,6 +2409,8 @@ mod tests {
         let response = http_get("POST /api/state HTTP/1.1\r\nHost: localhost\r\n\r\n");
         assert!(response.starts_with("HTTP/1.1 405 Method Not Allowed\r\n"));
         assert!(response.contains("Allow: GET, HEAD"));
+        let response = http_get("DELETE /api/service HTTP/1.1\r\nHost: localhost\r\n\r\n");
+        assert!(response.contains("Allow: POST"));
     }
 
     #[test]

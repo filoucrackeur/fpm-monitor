@@ -321,6 +321,39 @@ pub struct Labels {
     pub collection_error: &'static str,
     pub cannot_reach: &'static str,
     pub refresh: &'static str,
+    pub service: &'static str,
+    pub svc_start: &'static str,
+    pub svc_stop: &'static str,
+    pub svc_restart: &'static str,
+    pub svc_reload: &'static str,
+    pub svc_stopped: &'static str,
+    pub svc_command: &'static str,
+    pub svc_none: &'static str,
+    pub svc_confirm: &'static str,
+    pub svc_failed: &'static str,
+    pub svc_done: &'static str,
+    pub svc_control_off: &'static str,
+    pub st_r: &'static str,
+    pub st_s: &'static str,
+    pub st_d: &'static str,
+    pub st_z: &'static str,
+    pub st_t: &'static str,
+    pub worker: &'static str,
+    pub back: &'static str,
+    pub w_state: &'static str,
+    pub w_uptime: &'static str,
+    pub w_activity: &'static str,
+    pub w_open_files: &'static str,
+    pub w_slow_trace: &'static str,
+    pub w_gone: &'static str,
+    pub w_limited: &'static str,
+    pub search: &'static str,
+    pub http_status: &'static str,
+    pub lines_shown: &'static str,
+    pub fullscreen: &'static str,
+    pub exit_fullscreen: &'static str,
+    pub open_popup: &'static str,
+    pub move_graph: &'static str,
 }
 
 const EN: &Labels = &Labels {
@@ -411,6 +444,39 @@ const EN: &Labels = &Labels {
     collection_error: "Collection error:",
     cannot_reach: "Cannot reach fpm-monitor:",
     refresh: "refresh",
+    service: "Service",
+    svc_start: "Start",
+    svc_stop: "Stop",
+    svc_restart: "Restart",
+    svc_reload: "Reload",
+    svc_stopped: "stopped",
+    svc_command: "command",
+    svc_none: "No service",
+    svc_confirm: "{} the service {}?",
+    svc_failed: "Action failed:",
+    svc_done: "Done:",
+    svc_control_off: "Service actions are disabled: start fpm-monitor with --control",
+    st_r: "running",
+    st_s: "sleeping (idle or waiting)",
+    st_d: "uninterruptible wait (disk I/O)",
+    st_z: "zombie",
+    st_t: "stopped",
+    worker: "Worker",
+    back: "Back",
+    w_state: "State",
+    w_uptime: "Uptime",
+    w_activity: "Current activity",
+    w_open_files: "Open files",
+    w_slow_trace: "Last slow trace",
+    w_gone: "This worker no longer exists.",
+    w_limited: "Limited view: run fpm-monitor as root to see what the worker is waiting for.",
+    search: "Search",
+    http_status: "HTTP status",
+    lines_shown: "{} / {} lines",
+    fullscreen: "Full screen",
+    exit_fullscreen: "Exit full screen",
+    open_popup: "Open in a window",
+    move_graph: "Move (drag or use the arrow keys)",
 };
 
 const FR: &Labels = &Labels {
@@ -501,6 +567,39 @@ const FR: &Labels = &Labels {
     collection_error: "Erreur de collecte :",
     cannot_reach: "Impossible de joindre fpm-monitor :",
     refresh: "rafraîchissement",
+    service: "Service",
+    svc_start: "Démarrer",
+    svc_stop: "Arrêter",
+    svc_restart: "Redémarrer",
+    svc_reload: "Recharger",
+    svc_stopped: "arrêté",
+    svc_command: "commande",
+    svc_none: "Sans service",
+    svc_confirm: "{} le service {} ?",
+    svc_failed: "Échec de l'action :",
+    svc_done: "Terminé :",
+    svc_control_off: "Actions sur les services désactivées : lancez fpm-monitor avec --control",
+    st_r: "en cours d'exécution",
+    st_s: "en veille (inactif ou en attente)",
+    st_d: "attente non interruptible (E/S disque)",
+    st_z: "zombie",
+    st_t: "stoppé",
+    worker: "Worker",
+    back: "Retour",
+    w_state: "État",
+    w_uptime: "Durée de vie",
+    w_activity: "Activité en cours",
+    w_open_files: "Fichiers ouverts",
+    w_slow_trace: "Dernière trace lente",
+    w_gone: "Ce worker n'existe plus.",
+    w_limited: "Vue limitée : lancez fpm-monitor en root pour voir ce que le worker attend.",
+    search: "Rechercher",
+    http_status: "Code HTTP",
+    lines_shown: "{} / {} lignes",
+    fullscreen: "Plein écran",
+    exit_fullscreen: "Quitter le plein écran",
+    open_popup: "Ouvrir dans une fenêtre",
+    move_graph: "Déplacer (glisser, ou flèches du clavier)",
 };
 
 const ZH: &Labels = &Labels {
@@ -591,6 +690,39 @@ const ZH: &Labels = &Labels {
     collection_error: "采集错误：",
     cannot_reach: "无法连接到 fpm-monitor：",
     refresh: "刷新",
+    service: "服务",
+    svc_start: "启动",
+    svc_stop: "停止",
+    svc_restart: "重启",
+    svc_reload: "重载",
+    svc_stopped: "已停止",
+    svc_command: "命令",
+    svc_none: "无服务",
+    svc_confirm: "{}服务 {}？",
+    svc_failed: "操作失败：",
+    svc_done: "完成：",
+    svc_control_off: "服务操作已禁用：请使用 --control 启动 fpm-monitor",
+    st_r: "运行中",
+    st_s: "休眠（空闲或等待）",
+    st_d: "不可中断等待（磁盘 I/O）",
+    st_z: "僵尸",
+    st_t: "已暂停",
+    worker: "Worker",
+    back: "返回",
+    w_state: "状态",
+    w_uptime: "运行时长",
+    w_activity: "当前活动",
+    w_open_files: "打开的文件",
+    w_slow_trace: "最近的慢日志追踪",
+    w_gone: "该 worker 已不存在。",
+    w_limited: "视图受限：以 root 运行 fpm-monitor 才能看到 worker 正在等待什么。",
+    search: "搜索",
+    http_status: "HTTP 状态码",
+    lines_shown: "{} / {} 行",
+    fullscreen: "全屏",
+    exit_fullscreen: "退出全屏",
+    open_popup: "在新窗口中打开",
+    move_graph: "移动（拖动或使用方向键）",
 };
 
 const AR: &Labels = &Labels {
@@ -681,6 +813,39 @@ const AR: &Labels = &Labels {
     collection_error: "خطأ في الجمع:",
     cannot_reach: "تعذّر الوصول إلى fpm-monitor:",
     refresh: "التحديث",
+    service: "الخدمة",
+    svc_start: "تشغيل",
+    svc_stop: "إيقاف",
+    svc_restart: "إعادة التشغيل",
+    svc_reload: "إعادة التحميل",
+    svc_stopped: "متوقفة",
+    svc_command: "أمر",
+    svc_none: "بدون خدمة",
+    svc_confirm: "{} الخدمة {}؟",
+    svc_failed: "فشل الإجراء:",
+    svc_done: "تم:",
+    svc_control_off: "إجراءات الخدمات معطلة: شغّل fpm-monitor مع ‎--control",
+    st_r: "قيد التنفيذ",
+    st_s: "نائم (خامل أو في الانتظار)",
+    st_d: "انتظار غير قابل للمقاطعة (إدخال/إخراج القرص)",
+    st_z: "زومبي",
+    st_t: "موقوف",
+    worker: "Worker",
+    back: "رجوع",
+    w_state: "الحالة",
+    w_uptime: "مدة التشغيل",
+    w_activity: "النشاط الحالي",
+    w_open_files: "الملفات المفتوحة",
+    w_slow_trace: "آخر تتبع بطيء",
+    w_gone: "هذا الـ worker لم يعد موجوداً.",
+    w_limited: "عرض محدود: شغّل fpm-monitor كمستخدم root لمعرفة ما ينتظره الـ worker.",
+    search: "بحث",
+    http_status: "رمز HTTP",
+    lines_shown: "{} / {} سطر",
+    fullscreen: "ملء الشاشة",
+    exit_fullscreen: "الخروج من ملء الشاشة",
+    open_popup: "فتح في نافذة",
+    move_graph: "نقل (اسحب أو استخدم مفاتيح الأسهم)",
 };
 
 const ES: &Labels = &Labels {
@@ -771,6 +936,39 @@ const ES: &Labels = &Labels {
     collection_error: "Error de recopilación:",
     cannot_reach: "No se puede contactar con fpm-monitor:",
     refresh: "actualización",
+    service: "Servicio",
+    svc_start: "Iniciar",
+    svc_stop: "Detener",
+    svc_restart: "Reiniciar",
+    svc_reload: "Recargar",
+    svc_stopped: "detenido",
+    svc_command: "comando",
+    svc_none: "Sin servicio",
+    svc_confirm: "¿{} el servicio {}?",
+    svc_failed: "La acción falló:",
+    svc_done: "Hecho:",
+    svc_control_off: "Acciones de servicio desactivadas: inicie fpm-monitor con --control",
+    st_r: "en ejecución",
+    st_s: "durmiendo (inactivo o en espera)",
+    st_d: "espera no interrumpible (E/S de disco)",
+    st_z: "zombi",
+    st_t: "parado",
+    worker: "Worker",
+    back: "Volver",
+    w_state: "Estado",
+    w_uptime: "Tiempo activo",
+    w_activity: "Actividad actual",
+    w_open_files: "Archivos abiertos",
+    w_slow_trace: "Última traza lenta",
+    w_gone: "Este worker ya no existe.",
+    w_limited: "Vista limitada: ejecute fpm-monitor como root para ver qué espera el worker.",
+    search: "Buscar",
+    http_status: "Código HTTP",
+    lines_shown: "{} / {} líneas",
+    fullscreen: "Pantalla completa",
+    exit_fullscreen: "Salir de pantalla completa",
+    open_popup: "Abrir en una ventana",
+    move_graph: "Mover (arrastrar o usar las flechas)",
 };
 
 const IT: &Labels = &Labels {
@@ -861,6 +1059,39 @@ const IT: &Labels = &Labels {
     collection_error: "Errore di raccolta:",
     cannot_reach: "Impossibile raggiungere fpm-monitor:",
     refresh: "aggiornamento",
+    service: "Servizio",
+    svc_start: "Avvia",
+    svc_stop: "Arresta",
+    svc_restart: "Riavvia",
+    svc_reload: "Ricarica",
+    svc_stopped: "arrestato",
+    svc_command: "comando",
+    svc_none: "Nessun servizio",
+    svc_confirm: "{} il servizio {}?",
+    svc_failed: "Azione non riuscita:",
+    svc_done: "Fatto:",
+    svc_control_off: "Azioni sui servizi disattivate: avvia fpm-monitor con --control",
+    st_r: "in esecuzione",
+    st_s: "in attesa (inattivo o in attesa)",
+    st_d: "attesa non interrompibile (I/O su disco)",
+    st_z: "zombie",
+    st_t: "fermato",
+    worker: "Worker",
+    back: "Indietro",
+    w_state: "Stato",
+    w_uptime: "Tempo di attività",
+    w_activity: "Attività corrente",
+    w_open_files: "File aperti",
+    w_slow_trace: "Ultima traccia lenta",
+    w_gone: "Questo worker non esiste più.",
+    w_limited: "Vista limitata: esegui fpm-monitor come root per vedere cosa attende il worker.",
+    search: "Cerca",
+    http_status: "Codice HTTP",
+    lines_shown: "{} / {} righe",
+    fullscreen: "Schermo intero",
+    exit_fullscreen: "Esci da schermo intero",
+    open_popup: "Apri in una finestra",
+    move_graph: "Sposta (trascina o usa le frecce)",
 };
 
 const JA: &Labels = &Labels {
@@ -951,6 +1182,39 @@ const JA: &Labels = &Labels {
     collection_error: "収集エラー:",
     cannot_reach: "fpm-monitor に接続できません:",
     refresh: "更新",
+    service: "サービス",
+    svc_start: "起動",
+    svc_stop: "停止",
+    svc_restart: "再起動",
+    svc_reload: "リロード",
+    svc_stopped: "停止中",
+    svc_command: "コマンド",
+    svc_none: "サービスなし",
+    svc_confirm: "サービス {1} を{0}しますか？",
+    svc_failed: "操作に失敗しました:",
+    svc_done: "完了:",
+    svc_control_off: "サービス操作は無効です: --control を付けて fpm-monitor を起動してください",
+    st_r: "実行中",
+    st_s: "スリープ（アイドルまたは待機）",
+    st_d: "割り込み不可の待機（ディスク I/O）",
+    st_z: "ゾンビ",
+    st_t: "停止",
+    worker: "Worker",
+    back: "戻る",
+    w_state: "状態",
+    w_uptime: "稼働時間",
+    w_activity: "現在の動作",
+    w_open_files: "開いているファイル",
+    w_slow_trace: "直近のスロートレース",
+    w_gone: "この worker はもう存在しません。",
+    w_limited: "表示が制限されています: worker が何を待っているかを見るには fpm-monitor を root で実行してください。",
+    search: "検索",
+    http_status: "HTTP ステータス",
+    lines_shown: "{} / {} 行",
+    fullscreen: "全画面表示",
+    exit_fullscreen: "全画面表示を終了",
+    open_popup: "別ウィンドウで開く",
+    move_graph: "移動（ドラッグまたは矢印キー）",
 };
 
 const DE: &Labels = &Labels {
@@ -1041,6 +1305,39 @@ const DE: &Labels = &Labels {
     collection_error: "Erfassungsfehler:",
     cannot_reach: "fpm-monitor ist nicht erreichbar:",
     refresh: "Aktualisierung",
+    service: "Dienst",
+    svc_start: "Starten",
+    svc_stop: "Stoppen",
+    svc_restart: "Neu starten",
+    svc_reload: "Neu laden",
+    svc_stopped: "gestoppt",
+    svc_command: "Befehl",
+    svc_none: "Kein Dienst",
+    svc_confirm: "{} – Dienst {}?",
+    svc_failed: "Aktion fehlgeschlagen:",
+    svc_done: "Erledigt:",
+    svc_control_off: "Dienstaktionen sind deaktiviert: fpm-monitor mit --control starten",
+    st_r: "läuft",
+    st_s: "schläft (untätig oder wartend)",
+    st_d: "nicht unterbrechbares Warten (Platten-E/A)",
+    st_z: "Zombie",
+    st_t: "angehalten",
+    worker: "Worker",
+    back: "Zurück",
+    w_state: "Zustand",
+    w_uptime: "Laufzeit",
+    w_activity: "Aktuelle Aktivität",
+    w_open_files: "Offene Dateien",
+    w_slow_trace: "Letzter Slow-Trace",
+    w_gone: "Dieser Worker existiert nicht mehr.",
+    w_limited: "Eingeschränkte Ansicht: fpm-monitor als root starten, um zu sehen, worauf der Worker wartet.",
+    search: "Suchen",
+    http_status: "HTTP-Status",
+    lines_shown: "{} / {} Zeilen",
+    fullscreen: "Vollbild",
+    exit_fullscreen: "Vollbild beenden",
+    open_popup: "In einem Fenster öffnen",
+    move_graph: "Verschieben (ziehen oder Pfeiltasten)",
 };
 
 /// Localised `--help` text.
@@ -1066,6 +1363,7 @@ Options:
       --mock             Show demo data (local test)
       --watch            Start the web UI instead of the CLI view
       --port <PORT>      Web UI port (default 8471)
+      --control          Allow service actions (start, stop, restart, reload) from the web UI
   -h, --help             Show this help
   -V, --version          Show the version
 
@@ -1092,6 +1390,7 @@ Options:
       --mock             Affiche des données de démonstration (test local)
       --watch            Démarre l'interface web au lieu de la vue CLI
       --port <PORT>      Port de l'interface web (défaut 8471)
+      --control          Autorise les actions sur les services (start, stop, restart, reload) depuis l'interface web
   -h, --help             Affiche cette aide
   -V, --version          Show the version
 
@@ -1117,6 +1416,7 @@ fpm-monitor — PHP-FPM 进程池监视器（fpm-monitor.c 的 Rust 移植版）
       --mock             显示演示数据（本地测试）
       --watch            启动 Web 界面，而不是 CLI 视图
       --port <PORT>      Web 界面端口（默认 8471）
+      --control          允许从 Web 界面操作服务（start、stop、restart、reload）
   -h, --help             显示此帮助
   -V, --version          Show the version
 
@@ -1143,6 +1443,7 @@ fpm-monitor — مراقب تجمعات PHP-FPM (منفذ بلغة Rust من fpm
       --mock             عرض بيانات تجريبية (اختبار محلي)
       --watch            تشغيل واجهة الويب بدلاً من عرض CLI
       --port <PORT>      منفذ واجهة الويب (الافتراضي 8471)
+      --control          السماح بإجراءات الخدمات (start، stop، restart، reload) من واجهة الويب
   -h, --help             عرض هذه المساعدة
   -V, --version          Show the version
 
@@ -1169,6 +1470,7 @@ Opciones:
       --mock             Mostrar datos de demostración (prueba local)
       --watch            Inicia la interfaz web en lugar de la vista CLI
       --port <PORT>      Puerto de la interfaz web (por defecto 8471)
+      --control          Permite acciones sobre los servicios (start, stop, restart, reload) desde la interfaz web
   -h, --help             Muestra esta ayuda
   -V, --version          Show the version
 
@@ -1195,6 +1497,7 @@ Opzioni:
       --mock               Mostra dati dimostrativi (test locale)
       --watch            Avvia l'interfaccia web invece della vista CLI
       --port <PORT>      Porta dell'interfaccia web (predefinita 8471)
+      --control          Consente le azioni sui servizi (start, stop, restart, reload) dall'interfaccia web
   -h, --help               Mostra questo aiuto
   -V, --version          Show the version
 
@@ -1221,6 +1524,7 @@ fpm-monitor — PHP-FPM プールモニター（fpm-monitor.c の Rust 移植版
       --mock            デモデータを表示（ローカルテスト）
       --watch            CLI ビューの代わりに Web UI を起動します
       --port <PORT>      Web UI のポート（デフォルト 8471）
+      --control          Web UI からのサービス操作（start、stop、restart、reload）を許可します
   -h, --help            このヘルプを表示
   -V, --version          Show the version
 
@@ -1247,6 +1551,7 @@ Optionen:
       --mock             Demodaten anzeigen (lokaler Test)
       --watch            Startet die Weboberfläche statt der CLI-Ansicht
       --port <PORT>      Port der Weboberfläche (Standard 8471)
+      --control          Erlaubt Dienstaktionen (start, stop, restart, reload) über die Weboberfläche
   -h, --help             Diese Hilfe anzeigen
   -V, --version          Show the version
 

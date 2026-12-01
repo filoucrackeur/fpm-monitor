@@ -55,6 +55,58 @@ traducida a 22 idiomas.
   dependencias en tiempo de ejecución ni versión de libc que hacer coincidir
   (salvo las compilaciones glibc documentadas).
 
+## Capturas de pantalla
+
+Panel web (`--watch`), con los datos de demostración: `fpm-monitor --watch --mock --control`.
+
+**Monitorización** — pools agrupados bajo el servicio que los ejecuta (unidad systemd, comando o contenedor), workers en estado D, Z o T en rojo, con la leyenda de estados.
+
+<p align="center">
+  <img src="docs/screenshots/web-monitoring.png" alt="fpm-monitor — Monitorización" width="800">
+</p>
+
+**Control de servicios** — botones de iniciar, detener, reiniciar y recargar para cada servicio (`--control`); aquí la unidad systemd acaba de detenerse.
+
+<p align="center">
+  <img src="docs/screenshots/web-services.png" alt="fpm-monitor — Control de servicios" width="800">
+</p>
+
+**Página de un worker** — qué está haciendo un worker: estado, llamada al sistema, el archivo o socket que espera, archivos abiertos y su última traza del registro lento.
+
+<p align="center">
+  <img src="docs/screenshots/web-worker.png" alt="fpm-monitor — Página de un worker" width="800">
+</p>
+
+**Registros** — selección de servicio, pool y tipo de registro, búsqueda en todos los registros y filtro por código HTTP en los registros de acceso.
+
+<p align="center">
+  <img src="docs/screenshots/web-logs.png" alt="fpm-monitor — Registros" width="800">
+</p>
+
+**Gráficos** — historial por pool con las líneas de límite (max_children, memoria).
+
+<p align="center">
+  <img src="docs/screenshots/web-graphs.png" alt="fpm-monitor — Gráficos" width="800">
+</p>
+
+**Configuraciones** — instalaciones por versión de PHP y directivas de cada pool, agrupadas por servicio.
+
+<p align="center">
+  <img src="docs/screenshots/web-configs.png" alt="fpm-monitor — Configuraciones" width="800">
+</p>
+
+**PHP info** — el phpinfo() de cada pool, elegido en un menú agrupado por servicio.
+
+<p align="center">
+  <img src="docs/screenshots/web-phpinfo-menu.png" alt="fpm-monitor — PHP info" width="800">
+</p>
+
+**Tema oscuro** — sigue la preferencia del sistema y se cambia desde el pie de página.
+
+<p align="center">
+  <img src="docs/screenshots/web-dark.png" alt="fpm-monitor — Tema oscuro" width="800">
+</p>
+
 ## Requisitos
 
 - **Rust 1.78+** para compilar desde el código fuente (la MSRV se prueba en CI).

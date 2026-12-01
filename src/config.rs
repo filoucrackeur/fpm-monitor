@@ -106,9 +106,30 @@ pub struct Config {
     /// Global `memory_limit`, in bytes, used when a pool does not override it.
     pub global_memory_limit: Option<u64>,
     pub globals: Vec<(String, String)>,
+    /// `error_log` of each installation (PHP version), in file order: two
+    /// PHP versions do not share their global error log.
+    pub error_logs: Vec<(Option<String>, String)>,
 }
 
 impl Config {
+    /// Global `error_log` of the installation a pool belongs to. Falls back
+    /// to the last `error_log` read when the installation defines none.
+    pub fn error_log_for(&self, version: Option<&str>) -> Option<String> {
+        self.error_logs
+            .iter()
+            .rev()
+            .find(|(v, _)| v.as_deref() == version)
+            .or_else(|| self.error_logs.last())
+            .map(|(_, path)| path.clone())
+            .or_else(|| {
+                self.globals
+                    .iter()
+                    .rev()
+                    .find(|(k, _)| k == "error_log")
+                    .map(|(_, v)| v.clone())
+            })
+    }
+
     /// Installations detected from the discovered files and the pools loaded
     /// from them, sorted by version. Unversioned installs are listed last.
     pub fn installations(&self) -> Vec<Installation> {
@@ -311,10 +332,15 @@ pub fn load_files(files: &[ConfigFile]) -> Config {
         parsed.push(config);
     }
 
-    let mut counts: HashMap<String, usize> = HashMap::new();
+    // A name is only ambiguous when several PHP versions define it: the same
+    // pool may be spread over several files of one installation.
+    let mut versions: HashMap<String, HashSet<Option<String>>> = HashMap::new();
     for config in &parsed {
         for pool in config.pools.values() {
-            *counts.entry(pool.name.clone()).or_default() += 1;
+            versions
+                .entry(pool.name.clone())
+                .or_default()
+                .insert(pool.version.clone());
         }
     }
 
@@ -322,7 +348,12 @@ pub fn load_files(files: &[ConfigFile]) -> Config {
         config_files: files.to_vec(),
         ..Default::default()
     };
-    for config in parsed {
+    for (config, file) in parsed.into_iter().zip(files) {
+        for (key, value) in &config.globals {
+            if key == "error_log" {
+                out.error_logs.push((file.version.clone(), value.clone()));
+            }
+        }
         out.globals.extend(config.globals);
         if config.global_max_requests.is_some() {
             out.global_max_requests = config.global_max_requests;
@@ -331,7 +362,7 @@ pub fn load_files(files: &[ConfigFile]) -> Config {
             out.global_memory_limit = config.global_memory_limit;
         }
         for (key, pool) in config.pools {
-            let store_key = if counts.get(&pool.name).copied().unwrap_or(0) > 1 {
+            let store_key = if versions.get(&pool.name).map_or(0, HashSet::len) > 1 {
                 format!(
                     "{}@{}",
                     pool.name,
@@ -357,6 +388,27 @@ pub fn load_files(files: &[ConfigFile]) -> Config {
                     }
                     if pool.memory_limit.is_some() {
                         existing.memory_limit = pool.memory_limit;
+                    }
+                    if pool.listen_backlog.is_some() {
+                        existing.listen_backlog = pool.listen_backlog;
+                    }
+                    if pool.max_requests.is_some() {
+                        existing.max_requests = pool.max_requests;
+                    }
+                    if pool.start_servers.is_some() {
+                        existing.start_servers = pool.start_servers;
+                    }
+                    if pool.min_spare_servers.is_some() {
+                        existing.min_spare_servers = pool.min_spare_servers;
+                    }
+                    if pool.max_spare_servers.is_some() {
+                        existing.max_spare_servers = pool.max_spare_servers;
+                    }
+                    if pool.slowlog.is_some() {
+                        existing.slowlog = pool.slowlog;
+                    }
+                    if pool.access_log.is_some() {
+                        existing.access_log = pool.access_log;
                     }
                 }
                 None => {
@@ -1012,6 +1064,68 @@ mod tests {
         assert_eq!(installs[1].version.as_deref(), Some("8.3"));
         assert!(installs[0].pools.contains(&"www".to_string()));
 
+        fs::remove_dir_all(&dir).ok();
+    }
+
+    #[test]
+    fn pool_split_across_two_files_keeps_every_directive() {
+        let mut dir = std::env::temp_dir();
+        dir.push(format!("fpm-monitor-test-split-{}", std::process::id()));
+        fs::create_dir_all(&dir).unwrap();
+        let first = dir.join("www.conf");
+        let second = dir.join("zz-www.conf");
+        fs::write(&first, "[www]\npm.max_children = 5\n").unwrap();
+        fs::write(
+            &second,
+            "[www]\npm.max_requests = 200\nslowlog = /tmp/slow.log\n\
+             access.log = /tmp/access.log\nlisten.backlog = 64\n",
+        )
+        .unwrap();
+
+        let config = load(&[first, second]);
+        let p = &config.pools["www"];
+        assert_eq!(p.max_children, Some(5));
+        assert_eq!(p.max_requests, Some(200));
+        assert_eq!(p.slowlog.as_deref(), Some("/tmp/slow.log"));
+        assert_eq!(p.access_log.as_deref(), Some("/tmp/access.log"));
+        assert_eq!(p.listen_backlog, Some(64));
+
+        fs::remove_dir_all(&dir).ok();
+    }
+
+    #[test]
+    fn error_log_is_resolved_per_installation() {
+        let mut dir = std::env::temp_dir();
+        dir.push(format!("fpm-monitor-test-errlog-{}", std::process::id()));
+        fs::create_dir_all(&dir).unwrap();
+        let older = dir.join("a.conf");
+        let newer = dir.join("b.conf");
+        fs::write(&older, "[global]\nerror_log = /var/log/php8.2-fpm.log\n").unwrap();
+        fs::write(&newer, "[global]\nerror_log = /var/log/php8.3-fpm.log\n").unwrap();
+        let config = load_files(&[
+            ConfigFile {
+                path: older,
+                version: Some("8.2".to_string()),
+            },
+            ConfigFile {
+                path: newer,
+                version: Some("8.3".to_string()),
+            },
+        ]);
+        assert_eq!(
+            config.error_log_for(Some("8.2")).as_deref(),
+            Some("/var/log/php8.2-fpm.log")
+        );
+        assert_eq!(
+            config.error_log_for(Some("8.3")).as_deref(),
+            Some("/var/log/php8.3-fpm.log")
+        );
+        // Unknown installation: the last one read wins, as before.
+        assert_eq!(
+            config.error_log_for(None).as_deref(),
+            Some("/var/log/php8.3-fpm.log")
+        );
+        assert_eq!(Config::default().error_log_for(None), None);
         fs::remove_dir_all(&dir).ok();
     }
 

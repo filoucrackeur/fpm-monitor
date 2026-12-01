@@ -52,6 +52,58 @@ melalui `--lang`, dan dokumentasi ini diterjemahkan ke dalam 22 bahasa.
   glibc untuk sisanya, plus macOS dan Windows. Tanpa dependensi runtime, tanpa
   versi libc yang harus dicocokkan (kecuali build glibc yang didokumentasikan).
 
+## Tangkapan layar
+
+Dasbor web (`--watch`), diambil dengan data demo: `fpm-monitor --watch --mock --control`.
+
+**Pemantauan** — pool dikelompokkan di bawah layanan yang menjalankannya (unit systemd, perintah, atau kontainer), worker dalam status D, Z, atau T berwarna merah, dengan legenda status.
+
+<p align="center">
+  <img src="docs/screenshots/web-monitoring.png" alt="fpm-monitor — Pemantauan" width="800">
+</p>
+
+**Kontrol layanan** — tombol mulai, hentikan, mulai ulang, dan muat ulang untuk setiap layanan (`--control`); di sini unit systemd baru saja dihentikan.
+
+<p align="center">
+  <img src="docs/screenshots/web-services.png" alt="fpm-monitor — Kontrol layanan" width="800">
+</p>
+
+**Halaman worker** — apa yang sedang dilakukan worker: status, panggilan sistem, berkas atau soket yang ditunggu, berkas terbuka, dan jejak log lambat terakhirnya.
+
+<p align="center">
+  <img src="docs/screenshots/web-worker.png" alt="fpm-monitor — Halaman worker" width="800">
+</p>
+
+**Log** — pilihan layanan, pool, dan jenis log, pencarian di semua log, serta filter kode HTTP pada log akses.
+
+<p align="center">
+  <img src="docs/screenshots/web-logs.png" alt="fpm-monitor — Log" width="800">
+</p>
+
+**Grafik** — riwayat per pool dengan garis batas (max_children, memori).
+
+<p align="center">
+  <img src="docs/screenshots/web-graphs.png" alt="fpm-monitor — Grafik" width="800">
+</p>
+
+**Konfigurasi** — instalasi per versi PHP dan direktif setiap pool, dikelompokkan per layanan.
+
+<p align="center">
+  <img src="docs/screenshots/web-configs.png" alt="fpm-monitor — Konfigurasi" width="800">
+</p>
+
+**PHP info** — phpinfo() setiap pool, dipilih dari menu yang dikelompokkan per layanan.
+
+<p align="center">
+  <img src="docs/screenshots/web-phpinfo-menu.png" alt="fpm-monitor — PHP info" width="800">
+</p>
+
+**Tema gelap** — mengikuti preferensi sistem dan dapat diubah dari footer.
+
+<p align="center">
+  <img src="docs/screenshots/web-dark.png" alt="fpm-monitor — Tema gelap" width="800">
+</p>
+
 ## Persyaratan
 
 - **Rust 1.78+** untuk mengompilasi dari sumber (MSRV diuji di CI).

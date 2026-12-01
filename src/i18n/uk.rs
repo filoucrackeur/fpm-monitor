@@ -88,6 +88,39 @@ pub(super) const LABELS: &Labels = &Labels {
     collection_error: "Помилка збору:",
     cannot_reach: "Не вдається підключитися до fpm-monitor:",
     refresh: "оновлення",
+    service: "Служба",
+    svc_start: "Запустити",
+    svc_stop: "Зупинити",
+    svc_restart: "Перезапустити",
+    svc_reload: "Перезавантажити",
+    svc_stopped: "зупинена",
+    svc_command: "команда",
+    svc_none: "Без служби",
+    svc_confirm: "{} службу {}?",
+    svc_failed: "Дію не виконано:",
+    svc_done: "Готово:",
+    svc_control_off: "Дії зі службами вимкнено: запустіть fpm-monitor з --control",
+    st_r: "виконується",
+    st_s: "спить (простоює або чекає)",
+    st_d: "безперервне очікування (дисковий ввід-вивід)",
+    st_z: "зомбі",
+    st_t: "призупинений",
+    worker: "Worker",
+    back: "Назад",
+    w_state: "Стан",
+    w_uptime: "Час роботи",
+    w_activity: "Поточна активність",
+    w_open_files: "Відкриті файли",
+    w_slow_trace: "Останнє повільне трасування",
+    w_gone: "Цей worker більше не існує.",
+    w_limited: "Обмежений вигляд: запустіть fpm-monitor від root, щоб побачити, чого чекає worker.",
+    search: "Пошук",
+    http_status: "Код HTTP",
+    lines_shown: "{} / {} рядків",
+    fullscreen: "На весь екран",
+    exit_fullscreen: "Вийти з повноекранного режиму",
+    open_popup: "Відкрити у вікні",
+    move_graph: "Перемістити (перетягніть або використовуйте стрілки)",
 };
 
 pub(super) const USAGE: &str = "\
@@ -109,6 +142,7 @@ fpm-monitor — монітор пулів PHP-FPM (порт fpm-monitor.c на R
       --mock             показати демонстраційні дані (локальний тест)
       --watch            запустити веб-інтерфейс замість подання CLI
       --port <PORT>      порт веб-інтерфейсу (типово 8471)
+      --control          дозволити дії зі службами (start, stop, restart, reload) з веб-інтерфейсу
   -h, --help             показати цю довідку
   -V, --version          Show the version
 

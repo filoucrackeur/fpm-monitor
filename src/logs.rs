@@ -16,19 +16,14 @@ pub struct PoolLogs {
 /// Collects PHP logs and slow requests for each pool.
 /// `max_lines` is the number of tail lines read per file.
 pub fn collect(cfg: &Config, names: &[String], max_lines: usize) -> Vec<PoolLogs> {
-    let error_log = cfg
-        .globals
-        .iter()
-        .rev()
-        .find(|(k, _)| k == "error_log")
-        .map(|(_, v)| v.clone());
     names
         .iter()
         .map(|name| {
             let pool = cfg.pools.get(name);
             // A pool can override the global error_log.
             let pool_error = pool.and_then(|p| raw_get(p, "php_admin_value[error_log]"));
-            let php = pool_error.or_else(|| error_log.clone());
+            let php =
+                pool_error.or_else(|| cfg.error_log_for(pool.and_then(|p| p.version.as_deref())));
             let slow = pool.and_then(|p| p.slowlog.clone());
             let access = pool.and_then(|p| p.access_log.clone());
             PoolLogs {

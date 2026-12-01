@@ -45,6 +45,58 @@
   构建，另含 macOS 和 Windows 版本。无运行时依赖，无需匹配 libc 版本
   （文档中注明的 glibc 构建除外）。
 
+## 截图
+
+Web 仪表盘（`--watch`），使用演示数据拍摄：`fpm-monitor --watch --mock --control`。
+
+**监控** — 按运行它们的服务（systemd 单元、命令或容器）分组的池，处于 D、Z 或 T 状态的 worker 以红色显示，并附状态图例。
+
+<p align="center">
+  <img src="docs/screenshots/web-monitoring.png" alt="fpm-monitor — 监控" width="800">
+</p>
+
+**服务控制** — 每个服务的启动、停止、重启和重载按钮（`--control`）；此处 systemd 单元刚被停止。
+
+<p align="center">
+  <img src="docs/screenshots/web-services.png" alt="fpm-monitor — 服务控制" width="800">
+</p>
+
+**Worker 页面** — worker 正在做什么：状态、系统调用、等待的文件或套接字、打开的文件以及最近的慢日志追踪。
+
+<p align="center">
+  <img src="docs/screenshots/web-worker.png" alt="fpm-monitor — Worker 页面" width="800">
+</p>
+
+**日志** — 选择服务、池和日志类型，可在所有日志中搜索，访问日志可按 HTTP 状态码过滤。
+
+<p align="center">
+  <img src="docs/screenshots/web-logs.png" alt="fpm-monitor — 日志" width="800">
+</p>
+
+**图表** — 每个池的历史记录及限制线（max_children、内存）。
+
+<p align="center">
+  <img src="docs/screenshots/web-graphs.png" alt="fpm-monitor — 图表" width="800">
+</p>
+
+**配置** — 按 PHP 版本列出的安装，以及按服务分组的每个池的指令。
+
+<p align="center">
+  <img src="docs/screenshots/web-configs.png" alt="fpm-monitor — 配置" width="800">
+</p>
+
+**PHP info** — 每个池的 phpinfo()，从按服务分组的菜单中选择。
+
+<p align="center">
+  <img src="docs/screenshots/web-phpinfo-menu.png" alt="fpm-monitor — PHP info" width="800">
+</p>
+
+**深色主题** — 跟随系统偏好，可在页脚切换。
+
+<p align="center">
+  <img src="docs/screenshots/web-dark.png" alt="fpm-monitor — 深色主题" width="800">
+</p>
+
 ## 环境要求
 
 - **Rust 1.78+**，用于从源码编译（MSRV 已在 CI 中测试）。

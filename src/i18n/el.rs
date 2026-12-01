@@ -88,6 +88,41 @@ pub(super) const LABELS: &Labels = &Labels {
     collection_error: "Σφάλμα συλλογής:",
     cannot_reach: "Δεν είναι δυνατή η σύνδεση με το fpm-monitor:",
     refresh: "ανανέωση",
+    service: "Υπηρεσία",
+    svc_start: "Εκκίνηση",
+    svc_stop: "Διακοπή",
+    svc_restart: "Επανεκκίνηση",
+    svc_reload: "Επαναφόρτωση",
+    svc_stopped: "σταματημένη",
+    svc_command: "εντολή",
+    svc_none: "Χωρίς υπηρεσία",
+    svc_confirm: "{} της υπηρεσίας {};",
+    svc_failed: "Η ενέργεια απέτυχε:",
+    svc_done: "Ολοκληρώθηκε:",
+    svc_control_off:
+        "Οι ενέργειες υπηρεσιών είναι απενεργοποιημένες: εκκινήστε το fpm-monitor με --control",
+    st_r: "εκτελείται",
+    st_s: "σε αναστολή (αδρανής ή σε αναμονή)",
+    st_d: "αναμονή χωρίς διακοπή (I/O δίσκου)",
+    st_z: "ζόμπι",
+    st_t: "σταματημένος",
+    worker: "Worker",
+    back: "Πίσω",
+    w_state: "Κατάσταση",
+    w_uptime: "Χρόνος λειτουργίας",
+    w_activity: "Τρέχουσα δραστηριότητα",
+    w_open_files: "Ανοιχτά αρχεία",
+    w_slow_trace: "Τελευταίο αργό ίχνος",
+    w_gone: "Αυτός ο worker δεν υπάρχει πλέον.",
+    w_limited:
+        "Περιορισμένη προβολή: εκτελέστε το fpm-monitor ως root για να δείτε τι περιμένει ο worker.",
+    search: "Αναζήτηση",
+    http_status: "Κωδικός HTTP",
+    lines_shown: "{} / {} γραμμές",
+    fullscreen: "Πλήρης οθόνη",
+    exit_fullscreen: "Έξοδος από πλήρη οθόνη",
+    open_popup: "Άνοιγμα σε παράθυρο",
+    move_graph: "Μετακίνηση (σύρετε ή χρησιμοποιήστε τα βέλη)",
 };
 
 pub(super) const USAGE: &str = "\
@@ -109,6 +144,7 @@ fpm-monitor — παρακολούθηση δεξαμενών PHP-FPM (μετα�
       --mock                Εμφάνιση δεδομένων επίδειξης (τοπική δοκιμή)
       --watch            Εκκίνηση της διεπαφής web αντί της προβολής CLI
       --port <PORT>      Θύρα της διεπαφής web (προεπιλογή 8471)
+      --control          Επιτρέπει ενέργειες υπηρεσιών (start, stop, restart, reload) από τη διεπαφή web
   -h, --help                Εμφάνιση αυτής της βοήθειας
   -V, --version          Show the version
 

@@ -7,9 +7,11 @@ mod logs;
 mod phpinfo;
 mod proc;
 mod render;
+mod service;
 mod term;
 mod tui;
 mod web;
+mod worker;
 
 use std::path::PathBuf;
 use std::process::exit;
@@ -25,6 +27,7 @@ fn main() {
     let mut mock = false;
     let mut tui_mode = false;
     let mut watch = false;
+    let mut control = false;
     let mut port = web::DEFAULT_PORT;
     let mut interval = Duration::from_secs(1);
 
@@ -68,6 +71,7 @@ fn main() {
             "--no-color" => no_color = true,
             "-t" | "--tui" => tui_mode = true,
             "--watch" => watch = true,
+            "--control" => control = true,
             "--mock" => mock = true,
             "--port" => {
                 i += 1;
@@ -112,12 +116,20 @@ fn main() {
     if mock {
         let cfg = data::mock_config();
         if watch {
-            if let Err(e) = web::run(cfg, None, interval, port, true) {
+            let options = web::Options {
+                interval,
+                port,
+                mock: true,
+                control,
+                uid: None,
+            };
+            if let Err(e) = web::run(cfg, None, options) {
                 eprintln!("{}", i18n::l().web_error.replace("{}", &e.to_string()));
                 exit(1);
             }
             return;
         }
+        let services = service::Registry::mock().update(&[]);
         if tui_mode {
             let cfg_thread = cfg.clone();
             let masters = data::mock_scan().masters;
@@ -126,7 +138,7 @@ fn main() {
                     let rows = data::mock_rows(&cfg_thread);
                     let names: Vec<String> = rows.iter().map(|r| r.name.clone()).collect();
                     let lg = logs::mock(&names);
-                    (rows, masters.clone(), lg)
+                    (rows, masters.clone(), services.clone(), lg)
                 },
                 &cfg,
                 interval,
@@ -134,7 +146,7 @@ fn main() {
             return;
         }
         let rows = data::mock_rows(&cfg);
-        render::render(&rows, &[4242], verbose, &style);
+        render::render(&rows, &[4242], &services, verbose, &style);
         return;
     }
 
@@ -145,7 +157,14 @@ fn main() {
     let cfg = access::filter_config(full_cfg, &allowed);
 
     if watch {
-        if let Err(e) = web::run(cfg, allowed, interval, port, false) {
+        let options = web::Options {
+            interval,
+            port,
+            mock: false,
+            control,
+            uid: identity.uid,
+        };
+        if let Err(e) = web::run(cfg, allowed, options) {
             eprintln!("{}", i18n::l().web_error.replace("{}", &e.to_string()));
             exit(1);
         }
@@ -154,6 +173,8 @@ fn main() {
 
     if tui_mode {
         let cfg2 = cfg.clone();
+        let uid = identity.uid;
+        let mut registry = service::Registry::default();
         tui::run(
             move || {
                 let scan = match proc::scan() {
@@ -163,12 +184,13 @@ fn main() {
                         exit(1);
                     }
                 };
-                let scan = access::filter_scan(scan, &allowed);
+                let scan = access::filter_scan(scan, &allowed, uid);
                 let masters = scan.masters.clone();
-                let rows = data::build_rows(scan, &cfg2);
+                let services = registry.update(&scan.master_info);
+                let rows = data::build_rows(scan, &cfg2, &services);
                 let names: Vec<String> = rows.iter().map(|r| r.name.clone()).collect();
                 let lg = logs::collect(&cfg2, &names, 100);
-                (rows, masters, lg)
+                (rows, masters, services, lg)
             },
             &cfg,
             interval,
@@ -183,10 +205,11 @@ fn main() {
             exit(1);
         }
     };
-    let scan = access::filter_scan(scan, &allowed);
+    let scan = access::filter_scan(scan, &allowed, identity.uid);
     let masters = scan.masters.clone();
-    let rows = data::build_rows(scan, &cfg);
-    render::render(&rows, &masters, verbose, &style);
+    let services = service::Registry::default().update(&scan.master_info);
+    let rows = data::build_rows(scan, &cfg, &services);
+    render::render(&rows, &masters, &services, verbose, &style);
 }
 
 /// Parses `--port`, exiting with code 2 and a localized message on error.

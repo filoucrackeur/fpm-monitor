@@ -88,6 +88,40 @@ pub(super) const LABELS: &Labels = &Labels {
     collection_error: "수집 오류:",
     cannot_reach: "fpm-monitor에 연결할 수 없습니다:",
     refresh: "새로 고침",
+    service: "서비스",
+    svc_start: "시작",
+    svc_stop: "중지",
+    svc_restart: "재시작",
+    svc_reload: "리로드",
+    svc_stopped: "중지됨",
+    svc_command: "명령",
+    svc_none: "서비스 없음",
+    svc_confirm: "서비스 {1}: {0}할까요?",
+    svc_failed: "작업 실패:",
+    svc_done: "완료:",
+    svc_control_off:
+        "서비스 작업이 비활성화되어 있습니다: --control 옵션으로 fpm-monitor를 시작하세요",
+    st_r: "실행 중",
+    st_s: "대기 중(유휴 또는 대기)",
+    st_d: "중단 불가 대기(디스크 I/O)",
+    st_z: "좀비",
+    st_t: "정지됨",
+    worker: "Worker",
+    back: "뒤로",
+    w_state: "상태",
+    w_uptime: "가동 시간",
+    w_activity: "현재 활동",
+    w_open_files: "열린 파일",
+    w_slow_trace: "마지막 슬로우 트레이스",
+    w_gone: "이 worker는 더 이상 존재하지 않습니다.",
+    w_limited: "제한된 보기: worker가 무엇을 기다리는지 보려면 fpm-monitor를 root로 실행하세요.",
+    search: "검색",
+    http_status: "HTTP 상태",
+    lines_shown: "{} / {}줄",
+    fullscreen: "전체 화면",
+    exit_fullscreen: "전체 화면 종료",
+    open_popup: "창으로 열기",
+    move_graph: "이동(드래그 또는 화살표 키)",
 };
 
 pub(super) const USAGE: &str = "\
@@ -109,6 +143,7 @@ fpm-monitor — PHP-FPM 풀 모니터 (fpm-monitor.c의 Rust 포팅)
       --mock             데모 데이터 표시 (로컬 테스트)
       --watch            CLI 보기 대신 웹 UI를 시작합니다
       --port <PORT>      웹 UI 포트 (기본값 8471)
+      --control          웹 UI에서 서비스 작업(start, stop, restart, reload)을 허용합니다
   -h, --help             이 도움말 표시
   -V, --version          Show the version
 

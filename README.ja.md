@@ -49,6 +49,58 @@ Rust で書かれた PHP-FPM プールモニター（`fpm-monitor.c` の移植�
   glibc ビルドに加え、macOS と Windows。実行時の依存関係も、一致させる libc
   バージョンもありません（記載の glibc ビルドを除く）。
 
+## スクリーンショット
+
+Web ダッシュボード（`--watch`）。デモデータで撮影：`fpm-monitor --watch --mock --control`。
+
+**監視** — プールを実行しているサービス（systemd ユニット、コマンド、コンテナ）ごとにまとめて表示し、状態 D・Z・T の worker を赤で示し、状態の凡例を添えます。
+
+<p align="center">
+  <img src="docs/screenshots/web-monitoring.png" alt="fpm-monitor — 監視" width="800">
+</p>
+
+**サービス制御** — サービスごとの起動・停止・再起動・リロードボタン（`--control`）。ここでは systemd ユニットを停止した直後です。
+
+<p align="center">
+  <img src="docs/screenshots/web-services.png" alt="fpm-monitor — サービス制御" width="800">
+</p>
+
+**worker ページ** — worker が何をしているか：状態、システムコール、待っているファイルやソケット、開いているファイル、直近のスローログのトレース。
+
+<p align="center">
+  <img src="docs/screenshots/web-worker.png" alt="fpm-monitor — worker ページ" width="800">
+</p>
+
+**ログ** — サービス・プール・ログ種別の選択、すべてのログでの検索、アクセスログの HTTP ステータスによる絞り込み。
+
+<p align="center">
+  <img src="docs/screenshots/web-logs.png" alt="fpm-monitor — ログ" width="800">
+</p>
+
+**グラフ** — プールごとの履歴と上限線（max_children、メモリ）。
+
+<p align="center">
+  <img src="docs/screenshots/web-graphs.png" alt="fpm-monitor — グラフ" width="800">
+</p>
+
+**設定** — PHP バージョンごとのインストールと、サービスごとにまとめた各プールのディレクティブ。
+
+<p align="center">
+  <img src="docs/screenshots/web-configs.png" alt="fpm-monitor — 設定" width="800">
+</p>
+
+**PHP info** — 各プールの phpinfo()。サービスごとにまとめたメニューから選択します。
+
+<p align="center">
+  <img src="docs/screenshots/web-phpinfo-menu.png" alt="fpm-monitor — PHP info" width="800">
+</p>
+
+**ダークテーマ** — システムの設定に従い、フッターから切り替えられます。
+
+<p align="center">
+  <img src="docs/screenshots/web-dark.png" alt="fpm-monitor — ダークテーマ" width="800">
+</p>
+
 ## 要件
 
 - ソースからコンパイルするには **Rust 1.78 以上**（MSRV は CI で検証）。

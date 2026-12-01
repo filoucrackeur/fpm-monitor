@@ -49,6 +49,58 @@
   виконання, жодної версії libc, яку потрібно узгоджувати (окрім задокументованих
   glibc-збірок).
 
+## Знімки екрана
+
+Веб-панель (`--watch`), знято на демонстраційних даних: `fpm-monitor --watch --mock --control`.
+
+**Моніторинг** — пули згруповано під службою, яка їх запускає (юніт systemd, команда або контейнер), worker у стані D, Z або T виділено червоним, з легендою станів.
+
+<p align="center">
+  <img src="docs/screenshots/web-monitoring.png" alt="fpm-monitor — Моніторинг" width="800">
+</p>
+
+**Керування службами** — кнопки запуску, зупинки, перезапуску та перезавантаження для кожної служби (`--control`); тут юніт systemd щойно зупинено.
+
+<p align="center">
+  <img src="docs/screenshots/web-services.png" alt="fpm-monitor — Керування службами" width="800">
+</p>
+
+**Сторінка worker** — що робить worker: стан, системний виклик, файл або сокет, на який він чекає, відкриті файли та останнє трасування повільного журналу.
+
+<p align="center">
+  <img src="docs/screenshots/web-worker.png" alt="fpm-monitor — Сторінка worker" width="800">
+</p>
+
+**Журнали** — вибір служби, пулу та типу журналу, пошук у всіх журналах і фільтр за кодом HTTP у журналах доступу.
+
+<p align="center">
+  <img src="docs/screenshots/web-logs.png" alt="fpm-monitor — Журнали" width="800">
+</p>
+
+**Графіки** — історія кожного пулу з лініями обмежень (max_children, пам'ять).
+
+<p align="center">
+  <img src="docs/screenshots/web-graphs.png" alt="fpm-monitor — Графіки" width="800">
+</p>
+
+**Конфігурації** — встановлення за версіями PHP і директиви кожного пулу, згруповані за службами.
+
+<p align="center">
+  <img src="docs/screenshots/web-configs.png" alt="fpm-monitor — Конфігурації" width="800">
+</p>
+
+**PHP info** — phpinfo() кожного пулу, обраний у меню, згрупованому за службами.
+
+<p align="center">
+  <img src="docs/screenshots/web-phpinfo-menu.png" alt="fpm-monitor — PHP info" width="800">
+</p>
+
+**Темна тема** — дотримується системного налаштування й перемикається в нижньому колонтитулі.
+
+<p align="center">
+  <img src="docs/screenshots/web-dark.png" alt="fpm-monitor — Темна тема" width="800">
+</p>
+
 ## Вимоги
 
 - **Rust 1.78+** для збирання з вихідного коду (MSRV перевіряється в CI).

@@ -50,6 +50,58 @@ ile 22 dilde (varsayılan: İngilizce) kullanılabilir ve bu belge 22 dile çevr
   bağımlılığı yok, eşleştirilecek libc sürümü yok (belgelenen glibc derlemeleri
   hariç).
 
+## Ekran görüntüleri
+
+Web paneli (`--watch`), demo verileriyle alındı: `fpm-monitor --watch --mock --control`.
+
+**İzleme** — havuzlar onları çalıştıran servisin altında gruplanır (systemd birimi, komut veya container), D, Z veya T durumundaki worker'lar kırmızıdır, durum açıklamasıyla birlikte.
+
+<p align="center">
+  <img src="docs/screenshots/web-monitoring.png" alt="fpm-monitor — İzleme" width="800">
+</p>
+
+**Servis kontrolü** — her servis için başlat, durdur, yeniden başlat ve yeniden yükle düğmeleri (`--control`); burada systemd birimi az önce durduruldu.
+
+<p align="center">
+  <img src="docs/screenshots/web-services.png" alt="fpm-monitor — Servis kontrolü" width="800">
+</p>
+
+**Worker sayfası** — bir worker'ın ne yaptığı: durum, sistem çağrısı, beklediği dosya veya soket, açık dosyalar ve son yavaş günlük izi.
+
+<p align="center">
+  <img src="docs/screenshots/web-worker.png" alt="fpm-monitor — Worker sayfası" width="800">
+</p>
+
+**Günlükler** — servis, havuz ve günlük türü seçimi, tüm günlüklerde arama ve erişim günlüklerinde HTTP durum kodu filtresi.
+
+<p align="center">
+  <img src="docs/screenshots/web-logs.png" alt="fpm-monitor — Günlükler" width="800">
+</p>
+
+**Grafikler** — sınır çizgileriyle (max_children, bellek) havuz başına geçmiş.
+
+<p align="center">
+  <img src="docs/screenshots/web-graphs.png" alt="fpm-monitor — Grafikler" width="800">
+</p>
+
+**Yapılandırmalar** — PHP sürümüne göre kurulumlar ve servise göre gruplanmış her havuzun yönergeleri.
+
+<p align="center">
+  <img src="docs/screenshots/web-configs.png" alt="fpm-monitor — Yapılandırmalar" width="800">
+</p>
+
+**PHP info** — her havuzun phpinfo() çıktısı, servise göre gruplanmış bir menüden seçilir.
+
+<p align="center">
+  <img src="docs/screenshots/web-phpinfo-menu.png" alt="fpm-monitor — PHP info" width="800">
+</p>
+
+**Koyu tema** — sistem tercihini izler ve alt bilgiden değiştirilebilir.
+
+<p align="center">
+  <img src="docs/screenshots/web-dark.png" alt="fpm-monitor — Koyu tema" width="800">
+</p>
+
 ## Gereksinimler
 
 - Kaynaktan derlemek için **Rust 1.78+** (MSRV CI'da test edilir).

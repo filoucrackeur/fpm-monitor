@@ -49,6 +49,58 @@ Rust로 작성된 PHP-FPM 풀 모니터입니다(`fpm-monitor.c`의 포팅). [Em
   나머지 아키텍처용 glibc 빌드, 그리고 macOS와 Windows 지원. 런타임
   의존성이 없고, libc 버전을 맞출 필요도 없습니다(문서화된 glibc 빌드 제외).
 
+## 스크린샷
+
+웹 대시보드(`--watch`), 데모 데이터로 촬영: `fpm-monitor --watch --mock --control`.
+
+**모니터링** — 풀을 실행하는 서비스(systemd 유닛, 명령 또는 컨테이너)별로 묶어 보여 주며, D·Z·T 상태의 worker는 빨간색으로 표시하고 상태 범례를 함께 보여 줍니다.
+
+<p align="center">
+  <img src="docs/screenshots/web-monitoring.png" alt="fpm-monitor — 모니터링" width="800">
+</p>
+
+**서비스 제어** — 서비스마다 시작, 중지, 재시작, 리로드 버튼(`--control`); 여기서는 systemd 유닛을 방금 중지했습니다.
+
+<p align="center">
+  <img src="docs/screenshots/web-services.png" alt="fpm-monitor — 서비스 제어" width="800">
+</p>
+
+**worker 페이지** — worker가 무엇을 하는지: 상태, 시스템 호출, 기다리는 파일이나 소켓, 열린 파일, 마지막 슬로우 로그 트레이스.
+
+<p align="center">
+  <img src="docs/screenshots/web-worker.png" alt="fpm-monitor — worker 페이지" width="800">
+</p>
+
+**로그** — 서비스, 풀, 로그 유형 선택, 모든 로그 검색, 액세스 로그의 HTTP 상태 필터.
+
+<p align="center">
+  <img src="docs/screenshots/web-logs.png" alt="fpm-monitor — 로그" width="800">
+</p>
+
+**그래프** — 풀별 기록과 한도선(max_children, 메모리).
+
+<p align="center">
+  <img src="docs/screenshots/web-graphs.png" alt="fpm-monitor — 그래프" width="800">
+</p>
+
+**구성** — PHP 버전별 설치와 서비스별로 묶은 각 풀의 지시어.
+
+<p align="center">
+  <img src="docs/screenshots/web-configs.png" alt="fpm-monitor — 구성" width="800">
+</p>
+
+**PHP info** — 각 풀의 phpinfo(), 서비스별로 묶은 메뉴에서 선택.
+
+<p align="center">
+  <img src="docs/screenshots/web-phpinfo-menu.png" alt="fpm-monitor — PHP info" width="800">
+</p>
+
+**다크 테마** — 시스템 설정을 따르며 푸터에서 전환할 수 있습니다.
+
+<p align="center">
+  <img src="docs/screenshots/web-dark.png" alt="fpm-monitor — 다크 테마" width="800">
+</p>
+
 ## 요구 사항
 
 - 소스에서 컴파일하려면 **Rust 1.78+**(MSRV는 CI에서 테스트됨).

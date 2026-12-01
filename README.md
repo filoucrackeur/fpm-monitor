@@ -59,8 +59,20 @@ into 22 languages.
   (default: the browser/OS language, falling back to English), the choice is
   remembered locally, and a light/dark theme follows the system preference.
 - Automatic configuration discovery (usual locations + `include` directive).
+- **Pools grouped by service**: every pool is listed under the service that runs
+  it, in the CLI table, the TUI and every page of the web dashboard. A service is
+  either a **systemd unit** (`php8.2-fpm.service`, found from the master's
+  cgroup) or a plain **command** (`php-fpm -F` as the main process of a Docker
+  image, a daemon started by `tini`, `supervisord`, an init script…). With
+  `--control`, the web dashboard adds four small buttons per service: start,
+  stop, restart and reload. See [Service control](#service-control).
+- **Worker states**: workers in state `D` (uninterruptible wait, usually disk
+  or NFS I/O), `Z` (zombie) or `T` (stopped) are shown in red. Each worker links
+  to its own page (`#worker/<pid>`) with what it is doing: current system call,
+  the socket or file it waits on, open files, CPU, memory and its last slow-log
+  backtrace. A legend explains the `R`, `S`, `D`, `Z`, `T` state letters.
 - **Per-pool isolation**: when launched by a non-root user, only the pools whose
-  `user` directive matches that account are shown. Root sees every pool.
+  workers run as that account are shown. Root sees every pool.
   See [SECURITY.md](SECURITY.md).
 - No network calls: everything is read directly from `/proc` (processes, RSS,
   state, TCP socket accept queue). On macOS and BSD, the same data is read from
@@ -68,6 +80,58 @@ into 22 languages.
 - **Portable by design**: static musl binaries for 10 Linux architectures,
   glibc builds for the remaining ones, plus macOS and Windows. No runtime
   dependency, no libc version to match (except the documented glibc builds).
+
+## Screenshots
+
+Web dashboard (`--watch`), taken with the demo data: `fpm-monitor --watch --mock --control`.
+
+**Monitoring** — pools grouped under the service that runs them (systemd unit, command or container), workers in state D, Z or T in red, with the state legend.
+
+<p align="center">
+  <img src="docs/screenshots/web-monitoring.png" alt="fpm-monitor — Monitoring" width="800">
+</p>
+
+**Service control** — start, stop, restart and reload buttons for each service (`--control`); here the systemd unit has just been stopped.
+
+<p align="center">
+  <img src="docs/screenshots/web-services.png" alt="fpm-monitor — Service control" width="800">
+</p>
+
+**Worker page** — what a worker is doing: state, system call, the file or socket it waits on, open files and its last slow-log trace.
+
+<p align="center">
+  <img src="docs/screenshots/web-worker.png" alt="fpm-monitor — Worker page" width="800">
+</p>
+
+**Logs** — service, pool and log type selection, a search on every log, and an HTTP status filter on access logs.
+
+<p align="center">
+  <img src="docs/screenshots/web-logs.png" alt="fpm-monitor — Logs" width="800">
+</p>
+
+**Graphs** — per-pool history with the limit lines (max_children, memory).
+
+<p align="center">
+  <img src="docs/screenshots/web-graphs.png" alt="fpm-monitor — Graphs" width="800">
+</p>
+
+**Configurations** — installations per PHP version and the directives of each pool, grouped by service.
+
+<p align="center">
+  <img src="docs/screenshots/web-configs.png" alt="fpm-monitor — Configurations" width="800">
+</p>
+
+**PHP info** — the phpinfo() of each pool, picked from a menu grouped by service.
+
+<p align="center">
+  <img src="docs/screenshots/web-phpinfo-menu.png" alt="fpm-monitor — PHP info" width="800">
+</p>
+
+**Dark theme** — follows the system preference and can be switched from the footer.
+
+<p align="center">
+  <img src="docs/screenshots/web-dark.png" alt="fpm-monitor — Dark theme" width="800">
+</p>
 
 ## Requirements
 
@@ -284,6 +348,8 @@ Options:
       --interval <SEC>    Refresh interval (default 1)
       --watch             Web dashboard instead of the CLI view
       --port <PORT>       Web dashboard port (default 8471)
+      --control           Allow service actions (start, stop, restart, reload)
+                          from the web dashboard
       --lang <LANG>       Interface language: en, fr, zh, ar, es, it, ja, de,
                           ru, hi, id, ko, no, sv, fi, da, el, tr, pl, uk, th, vi
                           (default: en)
@@ -339,7 +405,48 @@ binary and served locally, so the typography matches php.net without any
 outgoing request.
 
 `--port` accepts `1`–`65535` (`--port=9000` also works); anything else exits
-with code `2`. The server never makes an outgoing request.
+with code `2`. The server never makes an outgoing request, and only answers
+requests addressed to `127.0.0.1`, `localhost` or `[::1]`: behind a reverse
+proxy, forward one of these names in the `Host` header.
+
+### Service control
+
+The dashboard is read-only by default: the start / stop / restart / reload
+buttons of each service are displayed but disabled. Start the monitor with
+`--control` to enable them:
+
+```sh
+sudo fpm-monitor --watch --control
+```
+
+How an action is carried out depends on what runs the master:
+
+| Service | Start | Stop | Restart | Reload |
+| ------- | ----- | ---- | ------- | ------ |
+| systemd unit | `systemctl start` | `systemctl stop` | `systemctl restart` | `systemctl reload` |
+| command, same PID namespace | the binary with its `--fpm-config`, daemonized | `SIGQUIT` (graceful) | stop, then start | `SIGUSR2` |
+| command, PID 1 of a container or seen from the host | — | — | — | `SIGUSR2` |
+
+A master that is the main process of a container cannot be stopped without
+stopping the container, and cannot be started again from outside: only reload is
+offered, and the container runtime (`docker restart`…) remains the way to
+restart it. A unit is only trusted when systemd is the direct parent of the
+master, and its main PID is checked again before every action.
+
+The monitor acts with its own privileges: it must be allowed to run `systemctl`
+or to signal the master (same user, or root). On Linux, only the user running the monitor
+(or the one who started it with `sudo`) and root may trigger an action; on
+macOS and BSD any local user who can reach the port can: see
+[SECURITY.md](SECURITY.md) before enabling `--control` on a shared machine.
+
+### Worker states
+
+Each worker shows the state letter the kernel reports: `R` running, `S`
+sleeping (idle, or waiting for a request's I/O), and in red `D` (uninterruptible
+wait, usually disk or NFS I/O), `Z` (zombie, exited but not yet reaped by the
+master) and `T` (stopped by a signal or a debugger). The worker page reads the
+system call, the kernel stack and the open files from `/proc`; without root
+privileges these are often unreadable and the page says the view is limited.
 
 ## Project structure
 
@@ -348,7 +455,9 @@ with code `2`. The server never makes an outgoing request.
 | `src/main.rs`     | CLI, options, orchestration                         |
 | `src/config.rs`   | Configuration discovery and parsing                 |
 | `src/proc.rs`     | `/proc` reading (workers, RSS, state, TCP backlog)  |
-| `src/data.rs`     | Merging data into table rows                        |
+| `src/service.rs`  | Service detection (systemd / command) and actions   |
+| `src/worker.rs`   | Worker states and the worker detail page            |
+| `src/data.rs`     | Merging data into table rows, grouped by service    |
 | `src/logs.rs`     | PHP log and slow queries reading                    |
 | `src/render.rs`   | Text output (CLI table)                             |
 | `src/tui.rs`      | Interactive dashboard (4 tabs, graphs)              |

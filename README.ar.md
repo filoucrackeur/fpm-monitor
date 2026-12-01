@@ -50,6 +50,58 @@
   للبنيات المتبقية، إضافة إلى macOS وWindows. لا اعتمادية على وقت التشغيل، ولا
   حاجة لمطابقة إصدار libc (باستثناء بناءات glibc الموثّقة).
 
+## لقطات الشاشة
+
+لوحة الويب (`--watch`)، ملتقطة باستخدام بيانات العرض: `fpm-monitor --watch --mock --control`.
+
+**المراقبة** — المجمعات مجمّعة تحت الخدمة التي تشغّلها (وحدة systemd أو أمر أو حاوية)، وتظهر عمليات worker في الحالة D أو Z أو T باللون الأحمر، مع دليل الحالات.
+
+<p align="center">
+  <img src="docs/screenshots/web-monitoring.png" alt="fpm-monitor — المراقبة" width="800">
+</p>
+
+**التحكم في الخدمات** — أزرار التشغيل والإيقاف وإعادة التشغيل وإعادة التحميل لكل خدمة (`--control`)؛ هنا أُوقفت وحدة systemd للتو.
+
+<p align="center">
+  <img src="docs/screenshots/web-services.png" alt="fpm-monitor — التحكم في الخدمات" width="800">
+</p>
+
+**صفحة worker** — ما يفعله worker: الحالة، واستدعاء النظام، والملف أو المقبس الذي ينتظره، والملفات المفتوحة، وآخر تتبع في سجل البطء.
+
+<p align="center">
+  <img src="docs/screenshots/web-worker.png" alt="fpm-monitor — صفحة worker" width="800">
+</p>
+
+**السجلات** — اختيار الخدمة والمجمع ونوع السجل، والبحث في كل السجلات، وتصفية سجلات الوصول حسب رمز HTTP.
+
+<p align="center">
+  <img src="docs/screenshots/web-logs.png" alt="fpm-monitor — السجلات" width="800">
+</p>
+
+**الرسوم البيانية** — سجل كل مجمع مع خطوط الحدود (max_children والذاكرة).
+
+<p align="center">
+  <img src="docs/screenshots/web-graphs.png" alt="fpm-monitor — الرسوم البيانية" width="800">
+</p>
+
+**الإعدادات** — التثبيتات حسب إصدار PHP وتوجيهات كل مجمع، مجمّعة حسب الخدمة.
+
+<p align="center">
+  <img src="docs/screenshots/web-configs.png" alt="fpm-monitor — الإعدادات" width="800">
+</p>
+
+**PHP info** — دالة phpinfo() لكل مجمع، تُختار من قائمة مجمّعة حسب الخدمة.
+
+<p align="center">
+  <img src="docs/screenshots/web-phpinfo-menu.png" alt="fpm-monitor — PHP info" width="800">
+</p>
+
+**السمة الداكنة** — تتبع تفضيل النظام ويمكن تبديلها من التذييل.
+
+<p align="center">
+  <img src="docs/screenshots/web-dark.png" alt="fpm-monitor — السمة الداكنة" width="800">
+</p>
+
 ## المتطلبات
 
 - **Rust 1.78+** للترجمة من المصدر (تُختبر MSRV في CI).

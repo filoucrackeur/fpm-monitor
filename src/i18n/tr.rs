@@ -88,6 +88,39 @@ pub(super) const LABELS: &Labels = &Labels {
     collection_error: "Toplama hatası:",
     cannot_reach: "fpm-monitor'a ulaşılamıyor:",
     refresh: "yenileme",
+    service: "Servis",
+    svc_start: "Başlat",
+    svc_stop: "Durdur",
+    svc_restart: "Yeniden başlat",
+    svc_reload: "Yeniden yükle",
+    svc_stopped: "durduruldu",
+    svc_command: "komut",
+    svc_none: "Servis yok",
+    svc_confirm: "{1} servisi: {0}?",
+    svc_failed: "İşlem başarısız:",
+    svc_done: "Tamamlandı:",
+    svc_control_off: "Servis işlemleri devre dışı: fpm-monitor'ü --control ile başlatın",
+    st_r: "çalışıyor",
+    st_s: "uyuyor (boşta veya bekliyor)",
+    st_d: "kesintiye uğratılamaz bekleme (disk G/Ç)",
+    st_z: "zombi",
+    st_t: "durdurulmuş",
+    worker: "Worker",
+    back: "Geri",
+    w_state: "Durum",
+    w_uptime: "Çalışma süresi",
+    w_activity: "Geçerli etkinlik",
+    w_open_files: "Açık dosyalar",
+    w_slow_trace: "Son yavaş izleme",
+    w_gone: "Bu worker artık yok.",
+    w_limited: "Sınırlı görünüm: worker'ın neyi beklediğini görmek için fpm-monitor'ü root olarak çalıştırın.",
+    search: "Ara",
+    http_status: "HTTP durum kodu",
+    lines_shown: "{} / {} satır",
+    fullscreen: "Tam ekran",
+    exit_fullscreen: "Tam ekrandan çık",
+    open_popup: "Pencerede aç",
+    move_graph: "Taşı (sürükleyin veya ok tuşlarını kullanın)",
 };
 
 pub(super) const USAGE: &str = "\
@@ -109,6 +142,7 @@ Seçenekler:
       --mock             demo verilerini göster (yerel test)
       --watch            CLI görünümü yerine web arayüzünü başlat
       --port <PORT>      Web arayüzü portu (varsayılan 8471)
+      --control          Web arayüzünden servis işlemlerine (start, stop, restart, reload) izin ver
   -h, --help             bu yardımı göster
   -V, --version          Show the version
 

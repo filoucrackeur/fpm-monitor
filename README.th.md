@@ -48,6 +48,58 @@ dependency ใด ๆ และทำงานบน **Linux, macOS และ Wi
   บิลด์ glibc สำหรับสถาปัตยกรรมที่เหลือ พร้อมทั้ง macOS และ Windows ไม่มี
   dependency ขณะรัน ไม่ต้องจับคู่เวอร์ชัน libc (ยกเว้นบิลด์ glibc ที่ระบุไว้)
 
+## ภาพหน้าจอ
+
+แดชบอร์ดเว็บ (`--watch`) ถ่ายด้วยข้อมูลสาธิต: `fpm-monitor --watch --mock --control`
+
+**การเฝ้าดู** — พูลถูกจัดกลุ่มตามบริการที่รันพูลนั้น (ยูนิต systemd, คำสั่ง หรือคอนเทนเนอร์) worker ที่อยู่ในสถานะ D, Z หรือ T แสดงเป็นสีแดง พร้อมคำอธิบายสถานะ
+
+<p align="center">
+  <img src="docs/screenshots/web-monitoring.png" alt="fpm-monitor — การเฝ้าดู" width="800">
+</p>
+
+**การควบคุมบริการ** — ปุ่มเริ่ม หยุด เริ่มใหม่ และโหลดใหม่สำหรับแต่ละบริการ (`--control`) ในภาพนี้เพิ่งหยุดยูนิต systemd
+
+<p align="center">
+  <img src="docs/screenshots/web-services.png" alt="fpm-monitor — การควบคุมบริการ" width="800">
+</p>
+
+**หน้า worker** — สิ่งที่ worker กำลังทำ: สถานะ, system call, ไฟล์หรือซ็อกเก็ตที่รออยู่, ไฟล์ที่เปิดอยู่ และสโลว์เทรซล่าสุด
+
+<p align="center">
+  <img src="docs/screenshots/web-worker.png" alt="fpm-monitor — หน้า worker" width="800">
+</p>
+
+**ล็อก** — เลือกบริการ พูล และชนิดล็อก ค้นหาในล็อกทุกชนิด และกรองล็อกการเข้าถึงตามรหัสสถานะ HTTP
+
+<p align="center">
+  <img src="docs/screenshots/web-logs.png" alt="fpm-monitor — ล็อก" width="800">
+</p>
+
+**กราฟ** — ประวัติของแต่ละพูลพร้อมเส้นขีดจำกัด (max_children, หน่วยความจำ)
+
+<p align="center">
+  <img src="docs/screenshots/web-graphs.png" alt="fpm-monitor — กราฟ" width="800">
+</p>
+
+**การกำหนดค่า** — การติดตั้งตามเวอร์ชัน PHP และไดเรกทีฟของแต่ละพูล จัดกลุ่มตามบริการ
+
+<p align="center">
+  <img src="docs/screenshots/web-configs.png" alt="fpm-monitor — การกำหนดค่า" width="800">
+</p>
+
+**PHP info** — phpinfo() ของแต่ละพูล เลือกจากเมนูที่จัดกลุ่มตามบริการ
+
+<p align="center">
+  <img src="docs/screenshots/web-phpinfo-menu.png" alt="fpm-monitor — PHP info" width="800">
+</p>
+
+**ธีมมืด** — ทำตามการตั้งค่าของระบบ และสลับได้จากส่วนท้ายหน้า
+
+<p align="center">
+  <img src="docs/screenshots/web-dark.png" alt="fpm-monitor — ธีมมืด" width="800">
+</p>
+
 ## ข้อกำหนด
 
 - **Rust 1.78+** สำหรับคอมไพล์จากซอร์ส (ทดสอบ MSRV ใน CI)

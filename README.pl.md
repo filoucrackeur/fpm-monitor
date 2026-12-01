@@ -52,6 +52,58 @@ została przetłumaczona na 22 języki.
   czasie działania i wersji libc do dopasowania (z wyjątkiem opisanych kompilacji
   glibc).
 
+## Zrzuty ekranu
+
+Panel webowy (`--watch`), wykonane na danych demonstracyjnych: `fpm-monitor --watch --mock --control`.
+
+**Monitorowanie** — pule pogrupowane pod usługą, która je uruchamia (jednostka systemd, polecenie lub kontener), workery w stanie D, Z lub T na czerwono, z legendą stanów.
+
+<p align="center">
+  <img src="docs/screenshots/web-monitoring.png" alt="fpm-monitor — Monitorowanie" width="800">
+</p>
+
+**Sterowanie usługami** — przyciski uruchom, zatrzymaj, uruchom ponownie i przeładuj dla każdej usługi (`--control`); tutaj jednostka systemd została właśnie zatrzymana.
+
+<p align="center">
+  <img src="docs/screenshots/web-services.png" alt="fpm-monitor — Sterowanie usługami" width="800">
+</p>
+
+**Strona workera** — co robi worker: stan, wywołanie systemowe, plik lub gniazdo, na które czeka, otwarte pliki i ostatni ślad z dziennika wolnych żądań.
+
+<p align="center">
+  <img src="docs/screenshots/web-worker.png" alt="fpm-monitor — Strona workera" width="800">
+</p>
+
+**Dzienniki** — wybór usługi, puli i typu dziennika, wyszukiwanie we wszystkich dziennikach i filtr kodu HTTP w dziennikach dostępu.
+
+<p align="center">
+  <img src="docs/screenshots/web-logs.png" alt="fpm-monitor — Dzienniki" width="800">
+</p>
+
+**Wykresy** — historia każdej puli z liniami limitów (max_children, pamięć).
+
+<p align="center">
+  <img src="docs/screenshots/web-graphs.png" alt="fpm-monitor — Wykresy" width="800">
+</p>
+
+**Konfiguracje** — instalacje według wersji PHP i dyrektywy każdej puli, pogrupowane według usług.
+
+<p align="center">
+  <img src="docs/screenshots/web-configs.png" alt="fpm-monitor — Konfiguracje" width="800">
+</p>
+
+**PHP info** — phpinfo() każdej puli, wybierane z menu pogrupowanego według usług.
+
+<p align="center">
+  <img src="docs/screenshots/web-phpinfo-menu.png" alt="fpm-monitor — PHP info" width="800">
+</p>
+
+**Ciemny motyw** — podąża za ustawieniem systemu i można go przełączyć w stopce.
+
+<p align="center">
+  <img src="docs/screenshots/web-dark.png" alt="fpm-monitor — Ciemny motyw" width="800">
+</p>
+
 ## Wymagania
 
 - **Rust 1.78+** do kompilacji ze źródeł (MSRV testowany w CI).

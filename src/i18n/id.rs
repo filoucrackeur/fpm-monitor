@@ -88,6 +88,39 @@ pub(super) const LABELS: &Labels = &Labels {
     collection_error: "Kesalahan pengumpulan:",
     cannot_reach: "Tidak dapat menjangkau fpm-monitor:",
     refresh: "penyegaran",
+    service: "Layanan",
+    svc_start: "Mulai",
+    svc_stop: "Hentikan",
+    svc_restart: "Mulai ulang",
+    svc_reload: "Muat ulang",
+    svc_stopped: "berhenti",
+    svc_command: "perintah",
+    svc_none: "Tanpa layanan",
+    svc_confirm: "{} layanan {}?",
+    svc_failed: "Tindakan gagal:",
+    svc_done: "Selesai:",
+    svc_control_off: "Tindakan layanan dinonaktifkan: jalankan fpm-monitor dengan --control",
+    st_r: "berjalan",
+    st_s: "tidur (menganggur atau menunggu)",
+    st_d: "menunggu tanpa interupsi (I/O disk)",
+    st_z: "zombie",
+    st_t: "dihentikan",
+    worker: "Worker",
+    back: "Kembali",
+    w_state: "Status",
+    w_uptime: "Waktu aktif",
+    w_activity: "Aktivitas saat ini",
+    w_open_files: "Berkas terbuka",
+    w_slow_trace: "Jejak lambat terakhir",
+    w_gone: "Worker ini sudah tidak ada.",
+    w_limited: "Tampilan terbatas: jalankan fpm-monitor sebagai root untuk melihat apa yang ditunggu worker.",
+    search: "Cari",
+    http_status: "Status HTTP",
+    lines_shown: "{} / {} baris",
+    fullscreen: "Layar penuh",
+    exit_fullscreen: "Keluar dari layar penuh",
+    open_popup: "Buka di jendela",
+    move_graph: "Pindahkan (seret atau gunakan tombol panah)",
 };
 
 pub(super) const USAGE: &str = "\
@@ -109,6 +142,7 @@ Opsi:
       --mock             Tampilkan data demo (uji lokal)
       --watch            Mulai antarmuka web alih-alih tampilan CLI
       --port <PORT>      Port antarmuka web (default 8471)
+      --control          Izinkan tindakan layanan (start, stop, restart, reload) dari antarmuka web
   -h, --help             Tampilkan bantuan ini
   -V, --version          Show the version
 

@@ -48,6 +48,58 @@ Rust में लिखा गया PHP-FPM पूल मॉनिटर (`fpm
   लिए glibc बिल्ड, साथ ही macOS और Windows। कोई रनटाइम निर्भरता नहीं, किसी libc
   संस्करण से मेल खाने की आवश्यकता नहीं (दस्तावेज़ में बताए गए glibc बिल्ड को छोड़कर)।
 
+## स्क्रीनशॉट
+
+वेब डैशबोर्ड (`--watch`), डेमो डेटा के साथ लिया गया: `fpm-monitor --watch --mock --control`।
+
+**निगरानी** — पूल उन्हें चलाने वाली सेवा (systemd यूनिट, कमांड या कंटेनर) के अंतर्गत समूहित, D, Z या T स्थिति वाले worker लाल रंग में, स्थिति लेजेंड के साथ।
+
+<p align="center">
+  <img src="docs/screenshots/web-monitoring.png" alt="fpm-monitor — निगरानी" width="800">
+</p>
+
+**सेवा नियंत्रण** — हर सेवा के लिए शुरू, रोकें, पुनः आरंभ और रीलोड बटन (`--control`); यहाँ systemd यूनिट अभी रोकी गई है।
+
+<p align="center">
+  <img src="docs/screenshots/web-services.png" alt="fpm-monitor — सेवा नियंत्रण" width="800">
+</p>
+
+**worker पेज** — worker क्या कर रहा है: स्थिति, सिस्टम कॉल, जिस फ़ाइल या सॉकेट की वह प्रतीक्षा कर रहा है, खुली फ़ाइलें और उसका अंतिम स्लो-लॉग ट्रेस।
+
+<p align="center">
+  <img src="docs/screenshots/web-worker.png" alt="fpm-monitor — worker पेज" width="800">
+</p>
+
+**लॉग** — सेवा, पूल और लॉग प्रकार का चयन, सभी लॉग में खोज, और एक्सेस लॉग पर HTTP स्थिति फ़िल्टर।
+
+<p align="center">
+  <img src="docs/screenshots/web-logs.png" alt="fpm-monitor — लॉग" width="800">
+</p>
+
+**ग्राफ़** — हर पूल का इतिहास, सीमा रेखाओं (max_children, मेमोरी) के साथ।
+
+<p align="center">
+  <img src="docs/screenshots/web-graphs.png" alt="fpm-monitor — ग्राफ़" width="800">
+</p>
+
+**कॉन्फ़िगरेशन** — PHP संस्करण के अनुसार इंस्टॉलेशन और हर पूल के निर्देश, सेवा के अनुसार समूहित।
+
+<p align="center">
+  <img src="docs/screenshots/web-configs.png" alt="fpm-monitor — कॉन्फ़िगरेशन" width="800">
+</p>
+
+**PHP info** — हर पूल का phpinfo(), सेवा के अनुसार समूहित मेनू से चुना गया।
+
+<p align="center">
+  <img src="docs/screenshots/web-phpinfo-menu.png" alt="fpm-monitor — PHP info" width="800">
+</p>
+
+**डार्क थीम** — सिस्टम की पसंद का पालन करती है और फ़ुटर से बदली जा सकती है।
+
+<p align="center">
+  <img src="docs/screenshots/web-dark.png" alt="fpm-monitor — डार्क थीम" width="800">
+</p>
+
 ## आवश्यकताएँ
 
 - स्रोत से कंपाइल करने के लिए **Rust 1.78+** (MSRV का परीक्षण CI में किया जाता है)।

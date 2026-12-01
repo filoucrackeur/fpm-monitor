@@ -88,6 +88,40 @@ pub(super) const LABELS: &Labels = &Labels {
     collection_error: "Błąd zbierania:",
     cannot_reach: "Nie można połączyć się z fpm-monitor:",
     refresh: "odświeżanie",
+    service: "Usługa",
+    svc_start: "Uruchom",
+    svc_stop: "Zatrzymaj",
+    svc_restart: "Uruchom ponownie",
+    svc_reload: "Przeładuj",
+    svc_stopped: "zatrzymana",
+    svc_command: "polecenie",
+    svc_none: "Bez usługi",
+    svc_confirm: "{} usługę {}?",
+    svc_failed: "Akcja nie powiodła się:",
+    svc_done: "Gotowe:",
+    svc_control_off: "Akcje usług są wyłączone: uruchom fpm-monitor z --control",
+    st_r: "działa",
+    st_s: "śpi (bezczynny lub czeka)",
+    st_d: "oczekiwanie nieprzerywalne (dyskowe we/wy)",
+    st_z: "zombie",
+    st_t: "wstrzymany",
+    worker: "Worker",
+    back: "Wstecz",
+    w_state: "Stan",
+    w_uptime: "Czas działania",
+    w_activity: "Bieżąca aktywność",
+    w_open_files: "Otwarte pliki",
+    w_slow_trace: "Ostatni wolny ślad",
+    w_gone: "Ten worker już nie istnieje.",
+    w_limited:
+        "Widok ograniczony: uruchom fpm-monitor jako root, aby zobaczyć, na co czeka worker.",
+    search: "Szukaj",
+    http_status: "Kod HTTP",
+    lines_shown: "{} / {} wierszy",
+    fullscreen: "Pełny ekran",
+    exit_fullscreen: "Zamknij pełny ekran",
+    open_popup: "Otwórz w oknie",
+    move_graph: "Przenieś (przeciągnij lub użyj strzałek)",
 };
 
 pub(super) const USAGE: &str = "\
@@ -109,6 +143,7 @@ Opcje:
       --mock             pokaż dane demonstracyjne (test lokalny)
       --watch            uruchom interfejs webowy zamiast widoku CLI
       --port <PORT>      port interfejsu webowego (domyślnie 8471)
+      --control          zezwól na akcje usług (start, stop, restart, reload) z interfejsu webowego
   -h, --help             pokaż tę pomoc
   -V, --version          Show the version
 

@@ -99,6 +99,18 @@
     /* Design tokens: official php.net visual style */
     color-scheme: light;
     --font-sans: "Fira Sans", "Source Sans Pro", ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, "Noto Sans", "Noto Sans Arabic", sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji";
+    /* php.net type scale: body 1rem/1.5rem, code .875rem/1.5rem, small
+       .75rem / .875rem, headings 1.125 → 1.75rem. Fira Sans ships in 400
+       and 500 only: anything bolder would be synthesised by the browser. */
+    --fs-xs: .75rem;
+    --fs-sm: .875rem;
+    --fs-base: 1rem;
+    --fs-h4: 1.125rem;
+    --fs-h3: 1.25rem;
+    --fs-h2: 1.5rem;
+    --fs-h1: 1.75rem;
+    --fw-regular: 400;
+    --fw-medium: 500;
     --font-mono: "Fira Mono", "Source Code Pro", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
 
     --bg: #333;
@@ -206,7 +218,7 @@
     background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='4' height='4'%3E%3Cpath style='stroke:%23000;stroke-width:.5;stroke-opacity:.25' d='M 0,0 4,4 M 0,4 4,0'/%3E%3C/svg%3E");
     background-repeat: repeat;
     color: var(--bg-text);
-    font: 16px/1.5 var(--font-sans);
+    font: var(--fw-regular) var(--fs-base)/1.5rem var(--font-sans);
     min-height: 100vh;
     display: flex;
     flex-direction: column;
@@ -214,14 +226,17 @@
   body > header, body > main, body > footer { width: 100%; }
   a { color: var(--link); text-decoration: none; }
   a:hover, a:focus { color: var(--magenta-mid); }
-  button, select { font: inherit; }
+  button, select, input { font: inherit; }
+  /* Bold text uses the real Fira Sans Medium, as on php.net. */
+  b, strong, th, h1, h2, h3, h4, h5, h6 { font-weight: var(--fw-medium); }
   [hidden] { display: none !important; }
 
   :focus-visible {
     outline: 3px solid var(--focus);
     outline-offset: 2px;
   }
-  header :focus-visible { outline-color: #fff; }
+  /* php.net navbar focus ring. */
+  header :focus-visible { outline: 2px solid var(--magenta-light); outline-offset: 2px; }
 
   .visually-hidden {
     position: absolute !important;
@@ -239,7 +254,7 @@
     border-radius: 0 0 var(--radius) var(--radius);
     background: #fff;
     color: #333;
-    font-weight: 600;
+    font-weight: var(--fw-medium);
     box-shadow: 0 2px 8px rgba(0, 0, 0, 0.25);
   }
   .skip-link:focus {
@@ -263,7 +278,7 @@
   }
   header nav::-webkit-scrollbar { display: none; }
   .brand { display: flex; align-items: center; gap: 10px; min-width: 0; }
-  .brand-logo { height: 30px; width: auto; flex: 0 0 auto; }
+  .brand-logo { height: 40px; width: auto; flex: 0 0 auto; }
   .brand h1 { margin: 0; font-size: 1.75rem; font-weight: 500; letter-spacing: -0.02em; color: #fff; white-space: nowrap; }
   .brand h1 span { color: var(--brand-accent); }
   .menu-toggle {
@@ -290,7 +305,7 @@
     min-height: 44px;
     border: 1px solid rgba(255, 255, 255, 0.25);
     background: rgba(255, 255, 255, 0.08);
-    border-radius: 999px; padding: 0 14px; font-size: 12px; color: #fff;
+    border-radius: 999px; padding: 0 14px; font-size: var(--fs-xs); color: #fff;
   }
   .dot { width: 8px; height: 8px; border-radius: 50%; flex: 0 0 auto; }
   .lang-field { display: inline-flex; align-items: center; }
@@ -306,7 +321,7 @@
     background-repeat: no-repeat;
     background-position: right 14px center;
     color: #fff;
-    font-size: 12px;
+    font-size: var(--fs-xs);
     cursor: pointer;
   }
   .lang-select:hover { background-color: rgba(255, 255, 255, 0.16); }
@@ -319,7 +334,7 @@
     appearance: none; display: inline-flex; align-items: center; justify-content: center; gap: 8px;
     min-height: 44px;
     border: 1px solid rgba(255, 255, 255, 0.25); background: rgba(255, 255, 255, 0.08);
-    border-radius: 999px; padding: 0 14px; font-size: 12px;
+    border-radius: 999px; padding: 0 14px; font-size: var(--fs-xs);
     color: #fff; cursor: pointer; white-space: nowrap;
   }
   .theme-toggle:hover { background: rgba(255, 255, 255, 0.16); }
@@ -339,39 +354,49 @@
   [dir="rtl"] .theme-toggle[aria-checked="true"] .theme-knob { transform: translateX(-12px); }
   nav button {
     appearance: none; border: 0; background: transparent; cursor: pointer;
-    color: #efedfd; font-weight: 600; font-size: 15px;
+    color: hsl(231, 100%, 93%); font-weight: var(--fw-regular); font-size: var(--fs-base);
     min-height: 44px;
     padding: 8px 14px; border-radius: 8px; border-bottom: 2px solid transparent;
     white-space: nowrap;
   }
-  nav button:hover { color: #fff; background: rgba(255, 255, 255, 0.06); }
-  nav button.active { color: #fff; background: rgba(0, 0, 0, 0.18); border-bottom-color: transparent; }
+  nav button { transition: color .25s ease-out; }
+  nav button:hover { color: #fff; background: transparent; }
+  nav button.active { color: #fff; background: rgba(0, 0, 0, 0.1); border-bottom-color: transparent; }
   /* PHP info: a header menu with one submenu entry per pool. */
   .php-menu { position: relative; display: inline-flex; flex: 0 0 auto; }
-  .php-menu button {
+  .php-menu > button {
     appearance: none; border: 0; background: transparent; cursor: pointer;
     display: inline-flex; align-items: center; gap: 6px;
-    color: #efedfd; font-weight: 600; font-size: 15px;
+    color: hsl(231, 100%, 93%); font-weight: var(--fw-regular); font-size: var(--fs-base);
     min-height: 44px; padding: 8px 14px; border-radius: 8px;
     white-space: nowrap;
   }
-  .php-menu button:hover { color: #fff; background: rgba(255, 255, 255, 0.06); }
-  .php-menu.active button { color: #fff; background: rgba(0, 0, 0, 0.18); }
+  .php-menu > button { transition: color .25s ease-out; }
+  .php-menu > button:hover { color: #fff; background: transparent; }
+  .php-menu.active > button { color: #fff; background: rgba(0, 0, 0, 0.1); }
   .php-menu-list {
-    position: absolute; z-index: 30; top: 100%; inset-inline-start: 0;
-    min-width: 190px; max-height: 60vh; overflow-y: auto;
+    position: absolute; z-index: 30; top: calc(100% + 6px); inset-inline-start: 0;
+    min-width: 230px; max-height: 60vh; overflow-y: auto;
     padding: 6px; border: 1px solid var(--border); border-radius: 10px;
     background: var(--panel); box-shadow: 0 10px 30px rgba(0, 0, 0, 0.25);
   }
   .php-menu-list button {
+    appearance: none; border: 0; cursor: pointer;
     display: flex; align-items: center; gap: 8px; width: 100%;
-    min-height: 40px; padding: 7px 10px; border-radius: 7px;
+    min-height: 36px; padding: 6px 10px 6px 12px; border-radius: 7px;
+    border-inline-start: 3px solid transparent;
     color: var(--surface-text); background: transparent;
-    font-size: 13px; text-align: start; white-space: nowrap;
+    font-size: var(--fs-sm); font-weight: var(--fw-regular); text-align: start; white-space: nowrap;
   }
+  /* The colour is repeated: the generic `nav button` states would win otherwise. */
   .php-menu-list button:hover,
-  .php-menu-list button.active { background: var(--panel-2); color: var(--surface-text); }
-  .php-menu-list .empty { color: var(--muted); font-size: 12px; padding: 8px 10px; }
+  .php-menu-list button:focus { color: var(--surface-text); background: var(--panel-2); }
+  .php-menu-list button.active,
+  .php-menu-list button.active:hover {
+    color: var(--surface-text); background: var(--blue-light);
+    border-inline-start-color: var(--blue); font-weight: var(--fw-medium);
+  }
+  .php-menu-list .empty { color: var(--muted); font-size: var(--fs-xs); padding: 8px 10px; }
 
   main {
     max-width: 1320px; margin: 0 auto; padding: 22px 28px 40px;
@@ -384,41 +409,47 @@
     border: 1px solid var(--border); border-radius: var(--radius);
     padding: 16px 18px; margin-bottom: 16px;
   }
-  .panel h2 { margin: 0 0 12px; font-size: 13px; text-transform: uppercase; letter-spacing: .09em; color: var(--muted); font-weight: 600; }
+  /* php.net headings: Fira Sans Medium, underlined with a dotted rule. */
+  .panel h2 {
+    margin: 0 0 12px; padding-bottom: 4px;
+    font-size: var(--fs-h3); line-height: 2rem; font-weight: var(--fw-medium);
+    color: var(--surface-text); border-bottom: 1px dotted currentColor;
+  }
   .banner {
     display: none; margin: 0 0 16px; padding: 12px 14px; border-radius: var(--radius);
     border: 1px solid var(--bad-line); background: var(--bad-bg); color: var(--bad);
-    font-size: 13px;
+    font-size: var(--fs-sm);
   }
   .banner.show { display: block; }
   .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; margin-bottom: 16px; }
   .card { background: var(--panel); border: 1px solid var(--border); border-radius: var(--radius); padding: 14px 16px; }
-  .card .k { color: var(--muted); font-size: 11px; text-transform: uppercase; letter-spacing: .09em; }
-  .card .v { font-size: 26px; font-weight: 700; margin-top: 4px; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
-  .card .s { color: var(--muted); font-size: 12px; }
+  .card .k { color: var(--muted); font-size: var(--fs-xs); font-weight: var(--fw-medium); text-transform: uppercase; letter-spacing: .04em; }
+  .card .v { font-size: var(--fs-h2); line-height: 2.5rem; font-weight: var(--fw-medium); margin-top: 2px; white-space: nowrap; font-variant-numeric: tabular-nums; }
+  .card .s { color: var(--muted); font-size: var(--fs-sm); }
   .table-wrap { overflow-x: auto; -webkit-overflow-scrolling: touch; }
   table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
   th, td { text-align: end; vertical-align: middle; padding: 9px 10px; border-bottom: 1px solid var(--border); white-space: nowrap; }
-  th { color: var(--surface-text); background: var(--surface-head); font-size: 11px; text-transform: uppercase; letter-spacing: .08em; font-weight: 600; border-bottom: 1px solid var(--blue-mid); }
+  th { color: var(--surface-text); background: var(--surface-head); font-size: var(--fs-sm); font-weight: var(--fw-medium); border-bottom: 1px solid var(--blue-mid); }
   th:first-child, td:first-child { text-align: start; }
   tbody tr:nth-child(odd) { background: var(--row-odd); }
   tbody tr:nth-child(even) { background: var(--row-even); }
   tbody tr:hover { background: var(--row-hover); }
-  .pool { font-weight: 700; }
+  .pool { font-weight: var(--fw-medium); }
   .version-tag {
     display: inline-flex; align-items: center; margin-inline-start: 8px;
     padding: 1px 7px; border-radius: 999px; vertical-align: middle;
     border: 1px solid var(--accent); color: var(--accent);
-    background: var(--panel-2); font: 600 10px var(--font-mono);
+    background: var(--panel-2); font: var(--fw-regular) var(--fs-xs)/1.4 var(--font-mono);
   }
   .installations { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 16px; }
+  .installations:empty { display: none; }
   .installation {
     background: var(--panel); border: 1px solid var(--border);
     border-radius: var(--radius); padding: 10px 14px; min-width: 190px;
   }
-  .installation b { display: block; font-size: 13px; }
-  .installation span { color: var(--muted); font-size: 11px; }
-  .cfg-file { color: var(--muted); font: 11px var(--font-mono); margin-bottom: 10px; word-break: break-all; }
+  .installation b { display: block; font-size: var(--fs-base); }
+  .installation span { color: var(--muted); font-size: var(--fs-sm); }
+  .cfg-file { color: var(--muted); font: var(--fs-sm) var(--font-mono); margin-bottom: 10px; word-break: break-all; }
   .listen-icon { display: inline-flex; align-items: center; justify-content: center; width: 14px; height: 14px; margin-inline-end: 6px; vertical-align: -2px; }
   .listen-icon svg { width: 14px; height: 14px; display: block; }
   .listen-icon.unix { color: var(--magenta-mid); }
@@ -427,7 +458,7 @@
   .type {
     display: inline-flex; align-items: center; justify-content: center;
     min-height: 22px; padding: 0 9px; border-radius: 999px;
-    font-size: 11px; font-weight: 700; line-height: 1; white-space: nowrap;
+    font-size: var(--fs-xs); font-weight: var(--fw-medium); line-height: 1; white-space: nowrap;
     vertical-align: middle; border: 1px solid var(--border);
   }
   .type.static { color: var(--blue); border-color: rgba(79, 91, 147, 0.4); background: rgba(79, 91, 147, 0.08); }
@@ -445,24 +476,150 @@
   .card .v .mem-value { gap: 9px; }
   .card .v .flame svg { width: 18px; height: 18px; }
   details.workers { margin-top: 4px; }
-  details.workers summary { cursor: pointer; color: var(--muted); font-size: 12px; padding-block: 6px; }
+  details.workers summary { cursor: pointer; color: var(--muted); font-size: var(--fs-sm); padding-block: 6px; }
   details.workers summary:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
   .workers-grid { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
-  .worker { border: 1px solid var(--border); background: var(--panel-2); border-radius: 8px; padding: 4px 8px; font: 11px var(--font-mono); color: var(--muted); }
-  .worker b { color: var(--surface-text); font-weight: 600; }
+  .worker { border: 1px solid var(--border); background: var(--panel-2); border-radius: 8px; padding: 4px 8px; font: var(--fs-xs)/1.5 var(--font-mono); color: var(--muted); }
+  .worker b { color: var(--surface-text); font-weight: 700; }
+  a.worker { display: inline-flex; align-items: center; gap: 5px; text-decoration: none; cursor: pointer; }
+  a.worker:hover, a.worker:focus { border-color: var(--blue-mid); color: var(--surface-text); }
+  .worker .st { font-weight: 700; }
+  .st-R { color: var(--blue); }
+  .st-S { color: var(--ok); }
+  .st-bad { color: var(--bad); }
+  /* Workers in state D, Z or T stand out in red. */
+  .worker.abnormal { border-color: var(--bad-line); background: var(--bad-bg); color: var(--bad); }
+  .worker.abnormal b, .worker.abnormal .st { color: var(--bad); }
+  .abnormal-badge {
+    display: inline-flex; align-items: center; margin-inline-start: 8px; padding: 1px 8px;
+    border: 1px solid var(--bad-line); border-radius: 999px;
+    background: var(--bad-bg); color: var(--bad); font-size: var(--fs-xs); font-weight: var(--fw-medium);
+  }
+  .state-legend { display: flex; flex-wrap: wrap; gap: 4px 14px; margin-top: 10px; font-size: var(--fs-xs); color: var(--muted); }
+  .state-legend .st { font-family: var(--font-mono); font-weight: 700; margin-inline-end: 4px; }
+  /* Service header rows: the pools of a service are listed right below. */
+  #poolRows tr.svc-row, #poolRows tr.svc-row:hover { background: var(--blue-light); }
+  #poolRows tr.svc-row th {
+    padding: 7px 10px; text-align: start; background: transparent; color: var(--surface-text);
+    font-size: var(--fs-sm); font-weight: var(--fw-regular); text-transform: none; letter-spacing: 0;
+    border-bottom: 1px solid var(--blue-mid);
+  }
+  #poolRows.grouped td.pool { padding-inline-start: 30px; }
+  /* On a narrow screen the table scrolls sideways: the service header and
+     the worker list stay within the visible part instead of following it. */
+  .svc-head, details.workers {
+    position: sticky; inset-inline-start: 10px;
+    width: min(100%, calc(100vw - 96px));
+  }
+  .svc-head { display: flex; align-items: center; gap: 6px 10px; flex-wrap: wrap; }
+  .svc-dot { width: 9px; height: 9px; border-radius: 50%; flex: 0 0 auto; background: var(--ok); }
+  .svc-row.stopped .svc-dot { background: var(--bad); }
+  .svc-name { font: 700 var(--fs-sm) var(--font-mono); }
+  /* What runs the service: a systemd unit, a command, or a container. */
+  .svc-kind {
+    display: inline-flex; align-items: center; justify-content: center; flex: 0 0 auto;
+    width: 26px; height: 26px; border: 1px solid var(--blue-mid); border-radius: 7px;
+    background: var(--panel); color: var(--blue); cursor: help;
+  }
+  .svc-kind svg { width: 16px; height: 16px; display: block; }
+  .svc-meta { color: var(--muted); font: var(--fs-xs) var(--font-mono); }
+  .svc-row.stopped .svc-state { color: var(--bad); font-weight: 700; }
+  .svc-actions { display: inline-flex; gap: 5px; margin-inline-start: auto; }
+  .svc-btn {
+    appearance: none; display: inline-flex; align-items: center; justify-content: center;
+    width: 30px; height: 30px; padding: 0; cursor: pointer;
+    border: 1px solid var(--border); border-radius: 7px;
+    background: var(--panel); color: var(--surface-text);
+  }
+  .svc-btn svg { width: 14px; height: 14px; display: block; }
+  .svc-btn.start { color: var(--ok); }
+  .svc-btn.stop { color: var(--bad); }
+  .svc-btn:hover:not(:disabled) { border-color: var(--blue-mid); background: var(--panel-2); }
+  .svc-btn:disabled { opacity: .35; cursor: not-allowed; }
+  .svc-btn.pending { opacity: 1; }
+  .svc-btn.pending svg { animation: svc-spin 0.9s linear infinite; }
+  @keyframes svc-spin { to { transform: rotate(360deg); } }
+  .banner.ok { border-color: var(--ok-line); background: var(--ok-bg); color: var(--ok); }
+  .banner.info { border-color: var(--warn-line); background: var(--warn-bg); color: var(--warn); }
+  /* Worker page */
+  .worker-head { display: flex; align-items: baseline; gap: 14px; flex-wrap: wrap; margin-bottom: 14px; }
+  .worker-head h2 { margin: 0; font-size: var(--fs-h2); line-height: 3rem; font-weight: var(--fw-medium); }
+  .back-link { font-size: var(--fs-sm); white-space: nowrap; }
+  .card .v.bad { color: var(--bad); }
+  .trace {
+    margin: 0; padding: 12px 14px; max-height: 50vh; overflow: auto;
+    font: var(--fs-sm)/1.5rem var(--font-mono); color: var(--surface-text); background: var(--code-bg);
+    box-shadow: inset 0 0 0 1px var(--code-shadow); border-radius: 0 0 2px 2px;
+    white-space: pre-wrap; word-break: break-word;
+  }
   .subtabs { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 14px; }
+  .subtabs .group-label, .php-menu-list .group-label {
+    align-self: center; color: var(--muted);
+    font: 700 var(--fs-xs) var(--font-mono);
+  }
+  .subtabs .group-label { margin-inline: 10px 2px; }
+  .subtabs .group-label:first-child { margin-inline-start: 0; }
+  .php-menu-list .group-label { padding: 8px 12px 4px; }
+  .php-menu-list .group-label:not(:first-child) { margin-top: 6px; border-top: 1px solid var(--border); padding-top: 10px; }
   .subtabs button {
     border: 1px solid var(--border); background: var(--panel-2); color: var(--muted);
-    min-height: 44px; padding: 6px 12px; border-radius: 999px; font-size: 12px; cursor: pointer;
+    min-height: 44px; padding: 6px 12px; border-radius: 999px; font-size: var(--fs-sm); cursor: pointer;
   }
   .subtabs button:hover { color: var(--surface-text); }
-  .subtabs button.active { color: #fff; background: var(--accent); border-color: var(--accent); font-weight: 700; }
+  .subtabs button.active { color: #fff; background: var(--accent); border-color: var(--accent); font-weight: var(--fw-medium); }
+  /* php.net primary buttons turn magenta on hover. */
+  .subtabs button.active:hover { color: #fff; background: var(--accent-2); border-color: var(--accent-2); }
+  .subtabs button { transition: background-color .2s, color .2s; }
+  /* One chart per row on a phone, two on a normal screen, four on a very
+     wide one (where the page itself is allowed to grow, graphs tab only). */
   .graphs { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; }
+  @media (min-width: 900px) {
+    .graphs { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  }
+  @media (min-width: 2200px) {
+    body:has(#panel-graphs:not([hidden])) > header,
+    body:has(#panel-graphs:not([hidden])) > main,
+    body:has(#panel-graphs:not([hidden])) > footer { max-width: 2560px; }
+    .graphs { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  }
   .graph { background: var(--panel); border: 1px solid var(--border); border-radius: var(--radius); padding: 14px 16px; }
-  .graph .head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
-  .graph .title { color: var(--muted); font-size: 12px; text-transform: uppercase; letter-spacing: .08em; }
+  .graph .head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  .graph .head-right { display: inline-flex; align-items: center; gap: 10px; }
+  .full-btn {
+    appearance: none; display: inline-flex; align-items: center; justify-content: center;
+    width: 30px; height: 30px; padding: 0; cursor: pointer;
+    border: 1px solid var(--border); border-radius: 7px;
+    background: var(--panel-2); color: var(--muted);
+  }
+  .full-btn svg { width: 15px; height: 15px; display: block; }
+  .full-btn:hover { color: var(--surface-text); border-color: var(--blue-mid); }
+  .graph .head-left { display: inline-flex; align-items: center; gap: 8px; min-width: 0; }
+  /* Drag handle: pointer events (mouse and touch), or the arrow keys. */
+  .move-btn { cursor: grab; touch-action: none; }
+  .move-btn:active { cursor: grabbing; }
+  .graph.dragging { opacity: .55; outline: 2px dashed var(--blue-mid); outline-offset: 2px; }
+  body.graph-dragging, body.graph-dragging * { cursor: grabbing !important; user-select: none; }
+  /* A chart opened on its own in a popup window (#graph/<pool>/<metric>). */
+  body.popup-graph > header, body.popup-graph > footer,
+  body.popup-graph #graphCards, body.popup-graph #graphPools,
+  body.popup-graph .skip-link { display: none !important; }
+  body.popup-graph > main { max-width: none; padding: 0; }
+  .graph.popup .pop-btn, .graph.popup .move-btn { display: none; }
+  /* Full screen: the Fullscreen API, or a fixed overlay where the browser
+     has none (iPhone). The plot takes all the height left. */
+  .graph:fullscreen, .graph.expanded, .graph.popup {
+    display: flex; flex-direction: column; padding: 24px 28px;
+    background: var(--panel); border-radius: 0; overflow: auto;
+  }
+  .graph.expanded, .graph.popup { position: fixed; inset: 0; z-index: 200; border: 0; }
+  .graph:fullscreen .plot, .graph.expanded .plot, .graph.popup .plot { flex: 1 1 auto; min-height: 160px; }
+  .graph:fullscreen .y-ticks, .graph.expanded .y-ticks, .graph.popup .y-ticks,
+  .graph:fullscreen .plot-area, .graph.expanded .plot-area, .graph.popup .plot-area,
+  .graph:fullscreen .plot-area svg, .graph.expanded .plot-area svg, .graph.popup .plot-area svg { height: 100%; }
+  .graph:fullscreen .now, .graph.expanded .now, .graph.popup .now { font-size: var(--fs-h1); }
+  .graph .title { color: var(--muted); font-size: var(--fs-xs); font-weight: var(--fw-medium); text-transform: uppercase; letter-spacing: .04em; }
   .graph .title .flame { margin-inline-start: 6px; }
-  .graph .now { font-size: 22px; font-weight: 700; font-variant-numeric: tabular-nums; }
+  .graph .now { font-size: var(--fs-h2); font-weight: var(--fw-medium); font-variant-numeric: tabular-nums; }
   .graph.live .now::after {
     content: "";
     display: inline-block;
@@ -473,45 +630,60 @@
     animation: live-pulse 1.4s ease-in-out infinite;
   }
   @keyframes live-pulse { 0%, 100% { opacity: .3; transform: scale(.8); } 50% { opacity: 1; transform: scale(1.25); } }
-  .graph .axis-stats { display: flex; flex-direction: column; gap: 5px; margin-top: 10px; font: 11px var(--font-mono); color: var(--muted); }
+  .graph .axis-stats { display: flex; flex-direction: column; gap: 5px; margin-top: 10px; font: var(--fs-xs) var(--font-mono); color: var(--muted); }
   .graph .axis-line { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; }
-  .graph .axis-line .axis { min-width: 46px; color: var(--accent); font: 600 10px var(--font-sans); text-transform: uppercase; letter-spacing: .07em; }
-  .graph .axis-line b { color: var(--surface-text); font-weight: 600; }
-  .graph .legend { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 6px; font-size: 11px; color: var(--muted); }
+  .graph .axis-line .axis { min-width: 46px; color: var(--accent); font: var(--fw-medium) var(--fs-xs) var(--font-sans); text-transform: uppercase; letter-spacing: .04em; }
+  .graph .axis-line b { color: var(--surface-text); font-weight: 700; }
+  .graph .legend { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 6px; font-size: var(--fs-xs); color: var(--muted); }
   .graph .legend i { display: inline-block; width: 14px; height: 0; border-top: 2px dashed currentColor; vertical-align: middle; margin-inline-end: 4px; }
   .graph .legend i.solid { border-top-style: solid; }
-  .graph .legend .curve { color: var(--surface-text); font-weight: 600; }
+  .graph .legend .curve { color: var(--surface-text); font-weight: var(--fw-medium); }
   .graph .legend .samples { opacity: .8; }
   .graph .plot { display: flex; gap: 6px; align-items: stretch; margin-top: 8px; padding-bottom: 20px; }
+  /* Ticks are placed in percent of the plot height, so they stay aligned
+     with the grid lines whatever the height (full screen included). */
   .graph .y-ticks {
-    flex: 0 0 46px; height: 116px; padding-block: 8px;
-    display: flex; flex-direction: column; justify-content: space-between;
-    text-align: end; font: 10px/1 var(--font-mono); color: var(--muted);
+    /* Wide enough for "250.0 MB" on the memory chart. */
+    position: relative; flex: 0 0 62px; height: 116px;
+    font: var(--fs-xs)/1 var(--font-mono); color: var(--muted);
   }
+  .graph .y-ticks span { position: absolute; inset-inline-end: 0; transform: translateY(-50%); }
   .graph .plot-area { position: relative; flex: 1 1 auto; min-width: 0; height: 116px; }
   .graph .plot-area svg { display: block; width: 100%; height: 116px; }
   .graph .plot-dot { position: absolute; width: 7px; height: 7px; border-radius: 50%; transform: translate(-50%, -50%); pointer-events: none; }
   .graph .x-ticks {
     position: absolute; inset-inline: 2%; bottom: -18px;
     display: flex; justify-content: space-between; gap: 4px;
-    font: 10px/1 var(--font-mono); color: var(--muted); white-space: nowrap;
+    font: var(--fs-xs)/1 var(--font-mono); color: var(--muted); white-space: nowrap;
   }
   .log-controls { display: flex; flex-wrap: wrap; gap: 14px; align-items: flex-end; margin-bottom: 12px; }
   .log-control { display: flex; flex-direction: column; gap: 5px; min-width: 190px; flex: 0 1 260px; }
-  .log-control label { font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); }
+  .log-control label { font-size: var(--fs-xs); font-weight: var(--fw-medium); text-transform: uppercase; letter-spacing: .04em; color: var(--muted); }
   .log-select {
     min-height: 32px; padding: 4px 10px;
     border: 1px solid var(--border); border-radius: 8px;
-    background: var(--panel); color: var(--surface-text); font-size: 12px; cursor: pointer;
+    background: var(--panel); color: var(--surface-text); font-size: var(--fs-sm); cursor: pointer;
   }
   .log-select:hover { border-color: var(--blue-mid); }
   .log-select:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
   .logs { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; }
   .log { background: var(--panel); border: 1px solid var(--border); border-radius: var(--radius); overflow: visible; }
-  .log .head { padding: 10px 14px; border-bottom: 1px solid var(--border); display: flex; justify-content: space-between; gap: 12px; align-items: center; }
+  .log .head { padding: 10px 14px; border-bottom: 1px solid var(--border); display: flex; flex-wrap: wrap; justify-content: space-between; gap: 10px 12px; align-items: center; }
+  .log-tools { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px; }
+  .log-search {
+    min-height: 30px; width: 220px; max-width: 100%; padding: 0 12px;
+    border: 1px solid var(--border); border-radius: 999px;
+    background: var(--panel-2); color: var(--surface-text); font-size: var(--fs-sm);
+  }
+  .log-search::placeholder { color: var(--muted); }
+  .log-search:hover { border-color: var(--blue-mid); }
+  .log-search:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+  .log .head .log-count { color: var(--muted); font: var(--fs-xs) var(--font-mono); white-space: nowrap; overflow: visible; }
+  .log pre mark { background: #fde68a; color: inherit; border-radius: 2px; padding: 0 1px; }
+  :root[data-theme="dark"] .log pre mark { background: rgba(251, 191, 36, 0.38); }
   .log .head-title { display: flex; align-items: baseline; gap: 10px; min-width: 0; flex: 1 1 auto; }
-  .log .head b { font-size: 12px; text-transform: uppercase; letter-spacing: .08em; white-space: nowrap; }
-  .log .head span { color: var(--muted); font: 11px var(--font-mono); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .log .head b { font-size: var(--fs-base); font-weight: var(--fw-medium); white-space: nowrap; }
+  .log .head span { color: var(--muted); font: var(--fs-xs) var(--font-mono); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .copy-btn {
     appearance: none; flex: 0 0 auto;
     display: inline-flex; align-items: center; justify-content: center;
@@ -531,7 +703,7 @@
     background-color: var(--panel-2);
     background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath fill='none' stroke='%23555' stroke-width='2' stroke-linecap='round' stroke-linejoin='round' d='M1 1l5 5 5-5'/%3E%3C/svg%3E");
     background-repeat: no-repeat; background-position: right 11px center;
-    color: var(--surface-text); font-size: 11px; font-weight: 600; cursor: pointer;
+    color: var(--surface-text); font-size: var(--fs-xs); font-weight: var(--fw-medium); cursor: pointer;
   }
   .multi-toggle:hover { border-color: var(--blue-mid); }
   .multi-toggle:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
@@ -546,10 +718,10 @@
     border-radius: 8px; box-shadow: 0 8px 24px var(--code-shadow);
   }
   .multi-menu[hidden] { display: none; }
-  .multi-option { display: flex; align-items: center; gap: 8px; padding: 5px 8px; border-radius: 5px; font-size: 11px; cursor: pointer; }
+  .multi-option { display: flex; align-items: center; gap: 8px; padding: 5px 8px; border-radius: 5px; font-size: var(--fs-sm); cursor: pointer; }
   .multi-option:hover { background: var(--panel-2); }
   .multi-option input { accent-color: var(--accent); margin: 0; }
-  .log pre { margin: 0; padding: 12px 14px; min-height: 220px; max-height: 50vh; overflow: auto; font: 11.5px/1.6 var(--font-mono); color: var(--surface-text); background: var(--code-bg); box-shadow: inset 0 0 0 1px var(--code-shadow); border-radius: 8px; white-space: pre-wrap; word-break: break-word; }
+  .log pre { margin: 0; padding: 12px 14px; min-height: 220px; max-height: 50vh; overflow: auto; font: var(--fs-sm)/1.5rem var(--font-mono); color: var(--surface-text); background: var(--code-bg); box-shadow: inset 0 0 0 1px var(--code-shadow); border-radius: 0 0 2px 2px; white-space: pre-wrap; word-break: break-word; }
   .log pre.empty { color: var(--muted); font-style: italic; background: transparent; box-shadow: none; }
   /* PHP colours: Notice blue, Warning orange, Error red. */
   .log .line-notice { color: var(--blue-mid); }
@@ -563,8 +735,8 @@
   .log .status-5xx { color: var(--bad); }
   .directives { width: 100%; }
   .directives td { text-align: start; }
-  .directives td:first-child { width: 1%; white-space: nowrap; padding-inline-end: 28px; color: var(--accent); font-family: var(--font-mono); font-size: 12px; }
-  .directives td:last-child { color: var(--surface-text); font-family: var(--font-mono); font-size: 12px; word-break: break-all; white-space: normal; }
+  .directives td:first-child { width: 1%; white-space: nowrap; padding-inline-end: 28px; color: var(--accent); font-family: var(--font-mono); font-size: var(--fs-sm); }
+  .directives td:last-child { color: var(--surface-text); font-family: var(--font-mono); font-size: var(--fs-sm); word-break: break-all; white-space: normal; }
   .php-frame { display: block; width: 100%; min-height: 70vh; border: 1px solid var(--border); border-radius: var(--radius); background: #fff; }
   .empty-state { color: var(--muted); padding: 18px 0; }
   footer {
@@ -572,12 +744,12 @@
     padding: 16px 28px 22px;
     background: var(--surface); color: var(--muted);
     border-top: 1px solid var(--border);
-    font-size: 12px;
+    font-size: var(--fs-xs);
     display: flex; align-items: baseline; justify-content: space-between; gap: 8px 20px; flex-wrap: wrap;
   }
   footer p { margin: 0; }
   .footer-brand strong { color: var(--surface-text); }
-  .app-version { color: var(--accent); font: 11px var(--font-mono); }
+  .app-version { color: var(--accent); font: var(--fs-xs) var(--font-mono); }
   .footer-meta { font-variant-numeric: tabular-nums; }
   /* Controls moved into the footer use the page colours. */
   .footer-tools .badge,
@@ -609,8 +781,8 @@
     main, footer { padding-left: 14px; padding-right: 14px; }
   }
   @media (max-width: 640px) {
-    .card .v { font-size: 21px; }
-    .badge { font-size: 11px; }
+    .card .v { font-size: var(--fs-h2); }
+    .badge { font-size: var(--fs-xs); }
     .graph .x-ticks span:nth-child(even) { display: none; }
   }
   @media (max-width: 600px) {
@@ -645,7 +817,8 @@
   }
   @media (forced-colors: active) {
     .lang-select { appearance: auto; background-image: none; padding: 0 14px; color: ButtonText; background-color: ButtonFace; }
-    .theme-toggle, .menu-toggle, nav button, .subtabs button { border: 1px solid ButtonText; }
+    .theme-toggle, .menu-toggle, nav button, .subtabs button, .svc-btn { border: 1px solid ButtonText; }
+    .worker.abnormal { border: 2px solid Mark; }
     .theme-track { border: 1px solid ButtonText; }
     .type { border-color: currentColor; }
   }
@@ -676,6 +849,7 @@
 
 <main id="main" tabindex="-1">
   <div id="error" class="banner" role="alert" aria-live="assertive" aria-atomic="true"></div>
+  <div id="notice" class="banner" role="status" aria-live="polite" aria-atomic="true"></div>
 
   <section id="panel-monitoring" role="tabpanel" aria-labelledby="tab-monitoring" data-panel="monitoring" tabindex="0">
     <div class="cards" id="cards"></div>
@@ -715,6 +889,10 @@
   <section id="panel-logs" role="tabpanel" aria-labelledby="tab-logs" data-panel="logs" tabindex="0" hidden>
     <h2 class="visually-hidden" data-i18n="tab_logs">Logs</h2>
     <div class="log-controls">
+      <div class="log-control" id="logServiceControl">
+        <label id="logServiceLabel" data-i18n="service">Service</label>
+        <select id="logServiceSelect" class="log-select" aria-labelledby="logServiceLabel"></select>
+      </div>
       <div class="log-control">
         <label id="logPoolLabel" data-i18n="pool">Pool</label>
         <select id="logPoolSelect" class="log-select" data-i18n-aria-label="pool_choice" aria-labelledby="logPoolLabel"></select>
@@ -741,6 +919,16 @@
     <div class="panel">
       <iframe id="phpInfoFrame" class="php-frame" src="about:blank" title="phpinfo()"></iframe>
     </div>
+  </section>
+
+  <section id="panel-worker" role="tabpanel" aria-labelledby="workerTitle" data-panel="worker" tabindex="0" hidden>
+    <div class="worker-head">
+      <a id="workerBack" class="back-link" href="#monitoring">&larr; <span data-i18n="back">Back</span></a>
+      <h2 id="workerTitle"></h2>
+    </div>
+    <div id="workerNote" class="banner info" role="status"></div>
+    <div class="cards" id="workerCards"></div>
+    <div id="workerBody"></div>
   </section>
 </main>
 
@@ -769,6 +957,8 @@
   const THEME_KEY = "fpm-monitor.theme";
   const OPEN_POOLS_KEY = "fpm-monitor.openPools";
   const LANG_KEY = "fpm-monitor.lang";
+  // Empty unless fpm-monitor was started with --control.
+  const CONTROL_TOKEN = "__CONTROL_TOKEN__";
 
   const FALLBACK_LABELS = {
     tab_monitoring: "Monitoring",
@@ -842,13 +1032,51 @@
     axis_y: "value",
     collection_error: "Collection error:",
     cannot_reach: "Cannot reach fpm-monitor:",
-    refresh: "refresh"
+    refresh: "refresh",
+    legend: "Legend:",
+    service: "Service",
+    svc_start: "Start",
+    svc_stop: "Stop",
+    svc_restart: "Restart",
+    svc_reload: "Reload",
+    svc_stopped: "stopped",
+    svc_command: "command",
+    svc_none: "No service",
+    svc_confirm: "{} the service {}?",
+    svc_failed: "Action failed:",
+    svc_done: "Done:",
+    svc_control_off: "Service actions are disabled: start fpm-monitor with --control",
+    st_r: "running",
+    st_s: "sleeping (idle or waiting)",
+    st_d: "uninterruptible wait (disk I/O)",
+    st_z: "zombie",
+    st_t: "stopped",
+    worker: "Worker",
+    back: "Back",
+    w_state: "State",
+    w_uptime: "Uptime",
+    w_activity: "Current activity",
+    w_open_files: "Open files",
+    w_slow_trace: "Last slow trace",
+    w_gone: "This worker no longer exists.",
+    w_limited: "Limited view: run fpm-monitor as root to see what the worker is waiting for.",
+    search: "Search",
+    http_status: "HTTP status",
+    lines_shown: "{} / {} lines",
+    fullscreen: "Full screen",
+    exit_fullscreen: "Exit full screen",
+    open_popup: "Open in a window",
+    move_graph: "Move (drag or use the arrow keys)"
   };
 
   const ui = {
     data: null, tab: "monitoring", graph: 0, log: 0, logType: 0,
-    logFilters: ["notice", "warning", "error", "other"], filterOpen: false,
+    logFilters: ["notice", "warning", "error", "other"],
+    statusFilters: ["1xx", "2xx", "3xx", "4xx", "5xx", "other"],
+    logSearch: "", filterOpen: null,
     cfg: 0, php: 0, phpFramePool: null, timer: null,
+    pending: {}, noticeTimer: null, graphExpanded: null, popupGraph: null, draggingGraph: false,
+    workerPid: null, worker: null, workerSignature: "",
     openPools: new Set(),
     locales: [],
     lang: "en",
@@ -870,6 +1098,8 @@
 
   function t(key, ...args) {
     let value = (ui.labels && ui.labels[key]) || FALLBACK_LABELS[key] || key;
+    // "{0}" / "{1}" let a translation reorder its arguments; "{}" takes them in turn.
+    value = value.replace(/\{(\d)\}/g, (match, n) => (Number(n) < args.length ? String(args[Number(n)]) : match));
     args.forEach((arg) => { value = value.replace("{}", String(arg)); });
     return value;
   }
@@ -1032,18 +1262,257 @@
     return pools[ui[key]];
   }
 
-  function subtabs(container, names, active, onPick, ariaLabel) {
+  // `groups` (optional) gives the service of each entry: a small label is
+  // inserted wherever it changes, so the buttons read as "service: pools".
+  function subtabs(container, names, active, onPick, ariaLabel, groups) {
+    // Unchanged since the last refresh: keep the very same buttons, so a
+    // click or a hover in progress is never interrupted.
+    const signature = [ui.lang, active, names.join("\u0001"), (groups || []).join("\u0001")].join("\u0000");
+    if (container.dataset.signature === signature) return;
+    container.dataset.signature = signature;
     const hadFocus = container.contains(document.activeElement);
     container.textContent = "";
     container.setAttribute("aria-label", t(ariaLabel || "pools"));
+    let previous;
+    let activeButton = null;
     names.forEach((name, i) => {
+      const group = groups ? groups[i] : undefined;
+      if (group !== undefined && group !== null && group !== previous) {
+        container.appendChild(el("span", "group-label", group));
+      }
+      previous = group;
       const button = el("button", i === active ? "active" : "", name);
       button.type = "button";
       button.setAttribute("aria-pressed", i === active ? "true" : "false");
+      if (group) button.setAttribute("aria-label", group + ": " + name);
       button.addEventListener("click", () => onPick(i));
       container.appendChild(button);
+      if (i === active) activeButton = button;
     });
-    if (hadFocus && container.children[active]) container.children[active].focus({ preventScroll: true });
+    if (hadFocus && activeButton) activeButton.focus({ preventScroll: true });
+  }
+
+  // ---------- Services (the pools are grouped under the service running them) ----------
+
+  function services() {
+    return (ui.data && ui.data.services) || [];
+  }
+
+  function serviceById(id) {
+    if (id === null || id === undefined) return null;
+    return services().find((service) => service.id === id) || null;
+  }
+
+  function serviceLabel(service) {
+    return service ? service.name : t("svc_none");
+  }
+
+  // Groups `items` by service, in service order; what belongs to no known
+  // service comes last. Each entry keeps its index in the original list.
+  function serviceGroups(items, serviceOf, keepEmpty) {
+    const groups = services().map((service) => ({ service, items: [] }));
+    const orphans = { service: null, items: [] };
+    items.forEach((item, index) => {
+      const id = serviceOf(item);
+      const group = groups.find((g) => g.service.id === id) || orphans;
+      group.items.push({ item, index });
+    });
+    if (orphans.items.length) groups.push(orphans);
+    return keepEmpty ? groups : groups.filter((group) => group.items.length);
+  }
+
+  // Service name of each pool, for grouped sub-tabs. Null when nothing is
+  // known about services (the list then stays flat).
+  function poolGroupLabels(pools) {
+    if (!services().length) return null;
+    return pools.map((pool) => serviceLabel(serviceById(pool.service)));
+  }
+
+  function notify(ok, text) {
+    const box = $("notice");
+    box.className = "banner show " + (ok ? "ok" : "");
+    box.textContent = text;
+    clearTimeout(ui.noticeTimer);
+    ui.noticeTimer = setTimeout(() => { box.className = "banner"; box.textContent = ""; }, ok ? 6000 : 15000);
+  }
+
+  async function runAction(service, action) {
+    const label = t("svc_" + action);
+    if (!window.confirm(t("svc_confirm", label, service.name))) return;
+    ui.pending[service.id] = action;
+    renderPools();
+    const what = label + " · " + service.name;
+    try {
+      const response = await fetch("/api/service", {
+        method: "POST",
+        cache: "no-store",
+        headers: {
+          "Content-Type": "application/x-www-form-urlencoded",
+          "X-FPM-Monitor-Token": CONTROL_TOKEN
+        },
+        body: "id=" + encodeURIComponent(service.id) + "&action=" + encodeURIComponent(action)
+      });
+      let result;
+      try { result = await response.json(); } catch (e) { result = { ok: false, error: "HTTP " + response.status }; }
+      if (result.ok) notify(true, t("svc_done") + " " + what);
+      else notify(false, t("svc_failed") + " " + what + " \u2014 " + (result.error || response.status));
+    } catch (err) {
+      notify(false, t("svc_failed") + " " + what + " \u2014 " + err.message);
+    }
+    delete ui.pending[service.id];
+    clearTimeout(ui.timer);
+    poll();
+  }
+
+  const SERVICE_ACTIONS = [
+    ["start", '<svg viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path fill="currentColor" d="M4.5 2.6v10.8L13 8z"/></svg>'],
+    ["stop", '<svg viewBox="0 0 16 16" aria-hidden="true" focusable="false"><rect x="3.5" y="3.5" width="9" height="9" rx="1.2" fill="currentColor"/></svg>'],
+    ["restart", '<svg viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M13 8a5 5 0 1 1-1.6-3.7M13 2.5v3h-3" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>'],
+    ["reload", '<svg viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M3 6.5A5.2 5.2 0 0 1 12.6 5M13 9.5A5.2 5.2 0 0 1 3.4 11M12.8 2.3V5H10M3.2 13.7V11H6" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>']
+  ];
+
+  // Icon of what runs a service: a gear for a systemd unit, a box for a
+  // command running in a container, a terminal prompt for any other command.
+  const ICON_SYSTEMD = '<svg viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M6.8 1.5h2.4l.4 1.8 1.2.5 1.6-1 1.7 1.7-1 1.6.5 1.2 1.8.4v2.4l-1.8.4-.5 1.2 1 1.6-1.7 1.7-1.6-1-1.2.5-.4 1.8H6.8l-.4-1.8-1.2-.5-1.6 1-1.7-1.7 1-1.6-.5-1.2-1.8-.4V6.8l1.8-.4.5-1.2-1-1.6 1.7-1.7 1.6 1 1.2-.5z" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round"/><circle cx="8" cy="8" r="2.1" fill="none" stroke="currentColor" stroke-width="1.2"/></svg>';
+  const ICON_COMMAND = '<svg viewBox="0 0 16 16" aria-hidden="true" focusable="false"><rect x="1.5" y="2.5" width="13" height="11" rx="1.6" fill="none" stroke="currentColor" stroke-width="1.2"/><path d="M4.2 6.2 6.4 8l-2.2 1.8M7.8 10.2h3.6" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+  const ICON_CONTAINER = '<svg viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M8 1.6 14 4.8v6.4L8 14.4 2 11.2V4.8z M2 4.8 8 8l6-3.2M8 8v6.4" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round"/></svg>';
+
+  function serviceKindIcon(service) {
+    let icon = ICON_COMMAND;
+    let label = t("svc_command");
+    if (service.kind === "systemd") {
+      icon = ICON_SYSTEMD;
+      label = "systemd";
+    } else if (service.container) {
+      icon = ICON_CONTAINER;
+      label = t("svc_command") + " \u00b7 container";
+    }
+    const node = el("span", "svc-kind");
+    node.innerHTML = icon;
+    node.title = label;
+    node.setAttribute("role", "img");
+    node.setAttribute("aria-label", label);
+    return node;
+  }
+
+  // Header row of a service: status, name, kind (systemd unit or plain
+  // command), master PID and the four action buttons.
+  function updateServiceRow(row, service) {
+    const pending = service ? ui.pending[service.id] || "" : "";
+    const control = !!(ui.data && ui.data.control);
+    const signature = [ui.lang, control, pending, JSON.stringify(service)].join("\u0000");
+    if (row.dataset.signature === signature) return;
+    const active = document.activeElement;
+    const focused = row.contains(active) && active.dataset ? active.dataset.action : null;
+    row.dataset.signature = signature;
+    row.className = "svc-row" + (service && !service.running ? " stopped" : "");
+    row.textContent = "";
+    const cell = document.createElement("th");
+    cell.colSpan = 10;
+    cell.scope = "colgroup";
+    const head = el("div", "svc-head");
+    cell.appendChild(head);
+    row.appendChild(cell);
+    if (!service) {
+      head.appendChild(el("span", "svc-name", t("svc_none")));
+      return;
+    }
+
+    const dot = el("span", "svc-dot");
+    dot.setAttribute("aria-hidden", "true");
+    head.appendChild(dot);
+    head.appendChild(serviceKindIcon(service));
+    const name = el("span", "svc-name", service.name);
+    name.title = [service.config, service.exe].filter(Boolean).join(" \u00b7 ");
+    head.appendChild(name);
+    if (service.version) {
+      const tag = el("span", "version-tag", service.version);
+      tag.title = "PHP-FPM " + service.version;
+      head.appendChild(tag);
+    }
+    if (service.running) {
+      let meta = "PID " + service.pid;
+      if (service.nspid) meta += " (" + service.nspid + ")";
+      if (service.kind !== "systemd" && service.parent) meta += " \u00b7 " + service.parent;
+      if (service.container) meta += " \u00b7 container";
+      head.appendChild(el("span", "svc-meta", meta));
+    } else {
+      head.appendChild(el("span", "svc-meta svc-state", t("svc_stopped")));
+    }
+
+    const actions = el("span", "svc-actions");
+    actions.setAttribute("role", "group");
+    actions.setAttribute("aria-label", t("service") + " " + service.name);
+    SERVICE_ACTIONS.forEach(([action, icon]) => {
+      const label = t("svc_" + action);
+      const reason = (service.actions || {})[action];
+      const button = el("button", "svc-btn " + action + (pending === action ? " pending" : ""));
+      button.type = "button";
+      button.dataset.action = action;
+      button.innerHTML = icon;
+      let hint = label;
+      if (!control) hint = label + " \u2014 " + t("svc_control_off");
+      else if (reason) hint = label + " \u2014 " + reason;
+      button.title = hint;
+      button.setAttribute("aria-label", hint + " (" + service.name + ")");
+      button.disabled = !control || !!reason || !!pending;
+      button.addEventListener("click", () => runAction(service, action));
+      actions.appendChild(button);
+    });
+    head.appendChild(actions);
+    if (focused) {
+      const again = row.querySelector('.svc-btn[data-action="' + focused + '"]');
+      if (again && !again.disabled) again.focus({ preventScroll: true });
+    }
+  }
+
+  // ---------- Worker states ----------
+
+  const STATE_LABELS = { R: "st_r", S: "st_s", D: "st_d", Z: "st_z", T: "st_t", t: "st_t" };
+
+  function stateText(state) {
+    return STATE_LABELS[state] ? t(STATE_LABELS[state]) : "?";
+  }
+
+  // D (uninterruptible wait), Z (zombie) and T / t (stopped): shown in red.
+  function abnormalState(state) {
+    return state === "D" || state === "Z" || state === "T" || state === "t";
+  }
+
+  // "1 D · 2 Z": how many workers are in each abnormal state.
+  function abnormalSummary(workers) {
+    const counts = {};
+    workers.forEach((w) => {
+      if (abnormalState(w.state)) counts[w.state] = (counts[w.state] || 0) + 1;
+    });
+    return Object.keys(counts).sort().map((state) => counts[state] + " " + state).join(" \u00b7 ");
+  }
+
+  function stateClass(state) {
+    if (state === "R" || state === "S") return "st st-" + state;
+    return STATE_LABELS[state] ? "st st-bad" : "st";
+  }
+
+  function fmtDuration(secs) {
+    if (secs === null || secs === undefined) return "-";
+    const s = Math.max(0, Math.round(secs));
+    if (s < 60) return s + " s";
+    if (s < 3600) return Math.floor(s / 60) + " min " + String(s % 60).padStart(2, "0") + " s";
+    if (s < 86400) return Math.floor(s / 3600) + " h " + String(Math.floor((s % 3600) / 60)).padStart(2, "0") + " min";
+    return Math.floor(s / 86400) + " d " + Math.floor((s % 86400) / 3600) + " h";
+  }
+
+  // Explains the state letters shown on each worker; D, Z and T are in red.
+  function stateLegend() {
+    const legend = el("div", "state-legend");
+    legend.appendChild(el("span", "", t("legend")));
+    ["R", "S", "D", "Z", "T"].forEach((state) => {
+      const entry = el("span");
+      entry.appendChild(el("b", stateClass(state), state));
+      entry.appendChild(document.createTextNode(stateText(state)));
+      legend.appendChild(entry);
+    });
+    return legend;
   }
 
   // ---------- Focus kept across live re-renders ----------
@@ -1053,6 +1522,9 @@
     if (!active) return null;
     if (active.matches && active.matches("details.workers > summary")) {
       return { pool: active.parentElement.dataset.pool };
+    }
+    if (active.matches && active.matches("a.worker")) {
+      return { workerLink: active.dataset.pid };
     }
     if (active.matches && active.matches("#logGrid pre")) {
       const pres = Array.from(document.querySelectorAll("#logGrid pre"));
@@ -1069,7 +1541,10 @@
 
   function restoreFocus(snapshot) {
     if (!snapshot) return;
-    if (snapshot.pool !== undefined) {
+    if (snapshot.workerLink !== undefined) {
+      const link = document.querySelector('a.worker[data-pid="' + snapshot.workerLink + '"]');
+      if (link && document.activeElement !== link) link.focus({ preventScroll: true });
+    } else if (snapshot.pool !== undefined) {
       const box = Array.from(document.querySelectorAll("details.workers"))
         .find((node) => node.dataset.pool === snapshot.pool);
       const summary = box && box.querySelector("summary");
@@ -1078,9 +1553,7 @@
       const pres = document.querySelectorAll("#logGrid pre");
       const pre = pres[snapshot.log];
       if (pre) {
-        pre.focus({ preventScroll: true });
-        pre.scrollTop = pre.scrollHeight;
-        pre.scrollLeft = snapshot.left;
+        if (document.activeElement !== pre) pre.focus({ preventScroll: true });
       }
     } else if (snapshot.logControl !== undefined) {
       const node = document.querySelector('#logGrid select[data-control="' + snapshot.logControl + '"]');
@@ -1187,11 +1660,41 @@
     ]);
   }
 
+  // One card per chart of the selected pool, with its current value and, as
+  // a hint, the limit it is compared with (or its average when it has none).
   function renderGraphSummary() {
-    const data = ui.data;
-    syncCards($("graphCards"), [
-      [t("requests"), requestRate(data), t("total_requests") + " " + (data.total_requests || 0)]
-    ]);
+    const pool = currentPool("graph");
+    const box = $("graphCards");
+    if (!pool) {
+      syncCards(box, []);
+      return;
+    }
+    const history = (ui.data && ui.data.history) || [];
+    const metrics = orderedMetrics();
+    const views = metrics.map((metric) => metricView(pool, metric, history));
+    syncCards(box, metrics.map((metric, i) => {
+      const view = views[i];
+      const limits = view.thresholds.filter((item) => item.value !== null && item.value !== undefined);
+      let hint;
+      if (limits.length) {
+        hint = limits.map((item) => item.label + " " + item.display).join(" \u00b7 ");
+      } else if (view.values.length) {
+        const avg = view.values.reduce((a, b) => a + b, 0) / view.values.length;
+        hint = t("avg") + " " + (metric.key === "memory_kb" ? fmtMem(avg) : fmtStat(avg));
+      } else {
+        hint = "";
+      }
+      // Memory over its limit gets the same flame as on the monitoring page.
+      const levels = metric.flame && view.overLimit
+        ? [{ ratio: 1, label: t("mem") + " " + t("max") + " " + limits.map((l) => l.display).join("") }]
+        : null;
+      return [t(metric.label), view.current, hint, levels || []];
+    }));
+    // A value at its danger limit (max_children, memory) is shown in red.
+    views.forEach((view, i) => {
+      const value = box.children[i] && box.children[i].children[1];
+      if (value) value.classList.toggle("bad", view.overLimit);
+    });
   }
 
   // Small listen-type icons: plug (Unix socket) or globe (TCP).
@@ -1258,17 +1761,20 @@
 
   function updatePoolNameCell(td, pool) {
     const kind = listenKind(pool.listen);
-    const signature = [ui.lang, kind, pool.name, pool.listen, pool.version || ""].join("\u0000");
+    // The version is shown once, on the service row, unless the pool runs
+    // another one (or belongs to no known service).
+    const version = poolVersionBadge(pool);
+    const signature = [ui.lang, kind, pool.name, pool.listen, version || ""].join("\u0000");
     if (td.dataset.signature === signature) return;
     td.dataset.signature = signature;
     td.className = "pool";
     td.textContent = "";
     const icon = listenIcon(pool);
     if (icon) td.appendChild(icon);
-    td.appendChild(document.createTextNode(pool.name));
-    if (pool.version) {
-      const tag = el("span", "version-tag", pool.version);
-      tag.title = "PHP-FPM " + pool.version;
+    td.appendChild(document.createTextNode(pool.pool || pool.name));
+    if (version) {
+      const tag = el("span", "version-tag", version);
+      tag.title = "PHP-FPM " + version;
       td.appendChild(tag);
     }
   }
@@ -1311,22 +1817,40 @@
 
     const box = row.querySelector("details.workers");
     const summary = box.querySelector("summary") || box.appendChild(el("summary"));
-    setText(summary, workers.length + " " + t("workers"));
-    const label = pool.name + ": " + workers.length + " " + t("workers");
+    if (!summary.firstElementChild) {
+      summary.textContent = "";
+      summary.appendChild(el("span", "count"));
+      summary.appendChild(el("span", "abnormal-badge"));
+    }
+    const abnormal = abnormalSummary(workers);
+    setText(summary.children[0], workers.length + " " + t("workers"));
+    setText(summary.children[1], abnormal);
+    summary.children[1].hidden = !abnormal;
+    const label = pool.name + ": " + workers.length + " " + t("workers") + (abnormal ? ", " + abnormal : "");
     if (summary.getAttribute("aria-label") !== label) summary.setAttribute("aria-label", label);
 
-    const signature = workers.map((w) => [w.pid, w.state, w.rss_kb].join(":")).join(",");
+    const signature = ui.lang + "|" + workers.map((w) => [w.pid, w.state, w.rss_kb].join(":")).join(",");
     let grid = box.querySelector(".workers-grid");
     if (grid && grid.dataset.signature === signature) return;
     if (!grid) grid = box.appendChild(el("div", "workers-grid"));
     grid.dataset.signature = signature;
     grid.textContent = "";
     workers.forEach((worker) => {
-      const item = el("span", "worker");
+      // Each worker opens its own page: #worker/<pid>.
+      const item = el("a", "worker" + (abnormalState(worker.state) ? " abnormal" : ""));
+      item.href = "#worker/" + worker.pid;
+      item.dataset.pid = worker.pid;
       item.appendChild(el("b", "", worker.pid));
-      item.appendChild(document.createTextNode(" " + worker.state + " · " + fmtMem(worker.rss_kb)));
+      item.appendChild(el("span", stateClass(worker.state), worker.state));
+      item.appendChild(document.createTextNode("\u00b7 " + fmtMem(worker.rss_kb)));
+      const hint = t("worker") + " " + worker.pid + ": " + worker.state + " = " + stateText(worker.state);
+      item.title = hint;
+      item.setAttribute("aria-label", hint);
       grid.appendChild(item);
     });
+    const old = box.querySelector(".state-legend");
+    if (old) old.remove();
+    box.appendChild(stateLegend());
   }
 
   // The flame sits immediately before the memory value, in the same cell.
@@ -1350,9 +1874,29 @@
   function renderPools() {
     const pools = (ui.data && ui.data.pools) || [];
     const body = $("poolRows");
-    $("noPools").classList.toggle("hide", pools.length > 0);
+    // Every service is listed, even a stopped one without any pool.
+    const grouped = services().length > 0;
+    const groups = grouped
+      ? serviceGroups(pools, (pool) => pool.service, true)
+      : [{ service: null, items: pools.map((item, index) => ({ item, index })) }];
+    body.classList.toggle("grouped", grouped);
+    $("noPools").classList.toggle("hide", pools.length > 0 || grouped);
 
     const seen = new Set();
+    const seenServices = new Set();
+    groups.forEach((group) => {
+      if (!grouped) return;
+      const key = group.service ? group.service.id : "";
+      seenServices.add(key);
+      let row = findRow(body, "service", key);
+      if (!row) {
+        row = document.createElement("tr");
+        row.dataset.service = key;
+        body.appendChild(row);
+      }
+      updateServiceRow(row, group.service);
+    });
+
     pools.forEach((pool) => {
       seen.add(pool.name);
       let row = findRow(body, "pool", pool.name);
@@ -1363,10 +1907,11 @@
         body.appendChild(row);
       }
 
+      const abnormal = pool.abnormal || 0;
       const cells = [
         [null, pool.name],
         [null, pool.pm || "?"],
-        ["", pool.workers],
+        [abnormal ? "bad" : "", pool.workers],
         [ratioClass(pool.running, pool.max_children), pool.running],
         ["", pool.idle],
         // Unix sockets expose no accept queue: show an unknown depth, never the max alone.
@@ -1403,19 +1948,28 @@
     });
 
     Array.from(body.children).forEach((row) => {
+      if (row.dataset.service !== undefined) {
+        if (!grouped || !seenServices.has(row.dataset.service)) row.remove();
+        return;
+      }
       const name = row.dataset.pool || row.dataset.poolWorkers;
       if (name && !seen.has(name)) row.remove();
     });
 
-    // Preserve the data order without moving rows that are already in place.
+    // Preserve the data order without moving rows that are already in place:
+    // each service header, then its pools and their worker lists.
     let cursor = body.firstChild;
-    pools.forEach((pool) => {
-      [findRow(body, "pool", pool.name), findRow(body, "poolWorkers", pool.name)]
-        .filter(Boolean)
-        .forEach((row) => {
-          if (row === cursor) cursor = cursor.nextSibling;
-          else body.insertBefore(row, cursor);
-        });
+    const place = (row) => {
+      if (!row) return;
+      if (row === cursor) cursor = cursor.nextSibling;
+      else body.insertBefore(row, cursor);
+    };
+    groups.forEach((group) => {
+      if (grouped) place(findRow(body, "service", group.service ? group.service.id : ""));
+      group.items.forEach(({ item }) => {
+        place(findRow(body, "pool", item.name));
+        place(findRow(body, "poolWorkers", item.name));
+      });
     });
   }
 
@@ -1439,7 +1993,8 @@
     return step * base;
   }
 
-  function spark(values, times, color, thresholds, label) {
+  function spark(values, times, color, thresholds, label, format) {
+    const fmt = format || fmtStat;
     const W = 360, H = 116, pad = 8;
     const nums = values.filter((value) => value !== null && value !== undefined);
     const peaks = thresholds
@@ -1452,7 +2007,11 @@
 
     const plot = el("div", "plot");
     const yTicks = el("div", "y-ticks");
-    for (let i = 4; i >= 0; i--) yTicks.appendChild(el("span", "", fmtStat((maxValue * i) / 4)));
+    for (let i = 4; i >= 0; i--) {
+      const tick = el("span", "", fmt((maxValue * i) / 4));
+      tick.style.top = ((pad + ((H - 2 * pad) * (4 - i)) / 4) / H * 100).toFixed(2) + "%";
+      yTicks.appendChild(tick);
+    }
     plot.appendChild(yTicks);
 
     const tickCount = Math.min(5, n);
@@ -1552,7 +2111,7 @@
     if (n > 0) {
       const dot = el("span", "plot-dot");
       dot.style.left = ((x(n - 1) / W) * 100).toFixed(2) + "%";
-      dot.style.top = y(values[n - 1]).toFixed(1) + "px";
+      dot.style.top = ((y(values[n - 1]) / H) * 100).toFixed(2) + "%";
       dot.style.background = color;
       area.appendChild(dot);
     }
@@ -1581,7 +2140,173 @@
     return line;
   }
 
-  function graphCard(pool, metric, history) {
+  const GRAPH_ORDER_KEY = "fpm-monitor.graphOrder";
+  const ICON_POPUP = '<svg viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M9 2.5h4.5V7M13.5 2.5 8 8M11.5 9.5v3a1 1 0 0 1-1 1h-7a1 1 0 0 1-1-1v-7a1 1 0 0 1 1-1h3" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+  const ICON_MOVE = '<svg viewBox="0 0 16 16" aria-hidden="true" focusable="false"><g fill="currentColor"><circle cx="5.5" cy="3.5" r="1.3"/><circle cx="10.5" cy="3.5" r="1.3"/><circle cx="5.5" cy="8" r="1.3"/><circle cx="10.5" cy="8" r="1.3"/><circle cx="5.5" cy="12.5" r="1.3"/><circle cx="10.5" cy="12.5" r="1.3"/></g></svg>';
+
+  // Charts in the order the user chose (drag and drop), saved in this
+  // browser. Unknown or missing metrics fall back to the default order.
+  function orderedMetrics() {
+    let saved = [];
+    try {
+      const parsed = JSON.parse(storageGet(GRAPH_ORDER_KEY) || "[]");
+      if (Array.isArray(parsed)) saved = parsed.map(String);
+    } catch (e) { /* malformed: default order */ }
+    const known = METRICS.map((metric) => metric.key);
+    const order = saved.filter((key, i) => known.indexOf(key) >= 0 && saved.indexOf(key) === i)
+      .concat(known.filter((key) => saved.indexOf(key) < 0));
+    return order.map((key) => METRICS.find((metric) => metric.key === key));
+  }
+
+  // Saves the order shown in the grid.
+  function saveGraphOrder() {
+    const order = Array.from($("graphGrid").children)
+      .map((card) => card.dataset.metric)
+      .filter(Boolean);
+    if (order.length) storageSet(GRAPH_ORDER_KEY, JSON.stringify(order));
+  }
+
+  // Opens one chart alone in a small window, which keeps refreshing itself.
+  function openGraphPopup(poolName, metricKey, title) {
+    const url = window.location.pathname
+      + "?lang=" + encodeURIComponent(ui.lang)
+      + "&theme=" + currentTheme()
+      + "#graph/" + encodeURIComponent(poolName) + "/" + metricKey;
+    const name = "fpm-graph-" + poolName.replace(/[^A-Za-z0-9_-]/g, "_") + "-" + metricKey;
+    const popup = window.open(url, name, "popup=yes,width=900,height=560");
+    if (popup) popup.focus();
+    else window.location.href = url; // pop-ups blocked: open it here instead
+  }
+
+  function popupButton(poolName, metricKey, title) {
+    const label = t("open_popup");
+    const button = el("button", "full-btn pop-btn");
+    button.type = "button";
+    button.innerHTML = ICON_POPUP;
+    button.title = label;
+    button.setAttribute("aria-label", label + ": " + title);
+    button.addEventListener("click", () => openGraphPopup(poolName, metricKey, title));
+    return button;
+  }
+
+  // Moves a chart one place before (-1) or after (+1) in the grid.
+  function moveGraph(card, step) {
+    const grid = card.parentNode;
+    const items = Array.from(grid.children);
+    const to = items.indexOf(card) + step;
+    if (to < 0 || to >= items.length) return;
+    if (step < 0) grid.insertBefore(card, items[to]);
+    else grid.insertBefore(card, items[to].nextSibling);
+    saveGraphOrder();
+    renderGraphSummary();
+  }
+
+  // Drag handle. Pointer events cover mouse, pen and touch; the arrow keys
+  // do the same from the keyboard. Refreshes pause while a chart is dragged.
+  function moveButton(title) {
+    const label = t("move_graph");
+    const button = el("button", "full-btn move-btn");
+    button.type = "button";
+    button.innerHTML = ICON_MOVE;
+    button.title = label;
+    button.setAttribute("aria-label", label + ": " + title);
+    let dragging = false;
+    const stop = () => {
+      if (!dragging) return;
+      dragging = false;
+      ui.draggingGraph = false;
+      const card = button.closest(".graph");
+      if (card) card.classList.remove("dragging");
+      document.body.classList.remove("graph-dragging");
+      saveGraphOrder();
+      renderGraphs();
+    };
+    button.addEventListener("pointerdown", (event) => {
+      if (event.button !== 0) return;
+      event.preventDefault();
+      button.setPointerCapture(event.pointerId);
+      dragging = true;
+      ui.draggingGraph = true;
+      button.closest(".graph").classList.add("dragging");
+      document.body.classList.add("graph-dragging");
+    });
+    button.addEventListener("pointermove", (event) => {
+      if (!dragging) return;
+      const card = button.closest(".graph");
+      const under = document.elementFromPoint(event.clientX, event.clientY);
+      const target = under && under.closest && under.closest("#graphGrid .graph");
+      if (!card || !target || target === card) return;
+      const grid = card.parentNode;
+      const items = Array.from(grid.children);
+      const from = items.indexOf(card);
+      const to = items.indexOf(target);
+      grid.insertBefore(card, from < to ? target.nextSibling : target);
+    });
+    button.addEventListener("pointerup", stop);
+    button.addEventListener("pointercancel", stop);
+    button.addEventListener("lostpointercapture", stop);
+    button.addEventListener("keydown", (event) => {
+      const rtl = document.documentElement.dir === "rtl";
+      let step = 0;
+      if (event.key === "ArrowUp" || event.key === (rtl ? "ArrowRight" : "ArrowLeft")) step = -1;
+      if (event.key === "ArrowDown" || event.key === (rtl ? "ArrowLeft" : "ArrowRight")) step = 1;
+      if (!step) return;
+      event.preventDefault();
+      event.stopPropagation();
+      moveGraph(button.closest(".graph"), step);
+      button.focus({ preventScroll: true });
+    });
+    return button;
+  }
+
+  const ICON_EXPAND = '<svg viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M2 6V2h4M10 2h4v4M14 10v4h-4M6 14H2v-4" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+  const ICON_COLLAPSE = '<svg viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M6 2v4H2M14 6h-4V2M10 14v-4h4M2 10h4v4" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+
+  function graphIsFull(card) {
+    return document.fullscreenElement === card || card.classList.contains("expanded");
+  }
+
+  // Shows one chart alone on the screen. The Fullscreen API when the browser
+  // has it, otherwise a fixed overlay (closed with the button or Escape).
+  function toggleGraphFullscreen(card) {
+    if (document.fullscreenElement === card) {
+      document.exitFullscreen().catch(() => {});
+      return;
+    }
+    if (card.classList.contains("expanded")) {
+      card.classList.remove("expanded");
+      ui.graphExpanded = null;
+      renderGraphs();
+      return;
+    }
+    if (card.requestFullscreen && document.fullscreenEnabled) {
+      card.requestFullscreen().catch(() => {
+        ui.graphExpanded = card.dataset.key;
+        renderGraphs();
+      });
+    } else {
+      ui.graphExpanded = card.dataset.key;
+      renderGraphs();
+    }
+  }
+
+  function fullscreenButton(card, title) {
+    const full = ui.graphExpanded === card.dataset.key || (document.fullscreenElement
+      && document.fullscreenElement.dataset && document.fullscreenElement.dataset.key === card.dataset.key);
+    const label = t(full ? "exit_fullscreen" : "fullscreen");
+    const button = el("button", "full-btn");
+    button.type = "button";
+    button.innerHTML = full ? ICON_COLLAPSE : ICON_EXPAND;
+    button.title = label;
+    button.setAttribute("aria-label", label + ": " + title);
+    // The card may be replaced by a refresh: act on the one in the page.
+    button.addEventListener("click", () => toggleGraphFullscreen(button.closest(".graph")));
+    return button;
+  }
+
+  // What a chart shows for one pool: its points, its current value, its limit
+  // lines, and whether the value has reached a "danger" limit.
+  function metricView(pool, metric, history) {
     const seconds = Math.max(1, (ui.data && ui.data.interval) || 1);
     const isRate = metric.key === "requests";
     const points = history.map((sample) => {
@@ -1609,29 +2334,50 @@
         danger: !!metric.danger
       });
     }
-    const atLimit = !!metric.flame && thresholds.some((item) =>
+    const overLimit = thresholds.some((item) =>
       item.danger && item.value > 0 && pool[metric.key] >= item.value);
+    const atLimit = !!metric.flame && overLimit;
+    return { values, times, current, thresholds, overLimit, atLimit };
+  }
 
+  function graphCard(pool, metric, history) {
+    const { values, times, current, thresholds, atLimit } = metricView(pool, metric, history);
     const title = t(metric.label);
-    const card = el("div", "graph live");
+    const key = pool.name + ":" + metric.key;
+    let cls = "graph live";
+    if (ui.popupGraph) cls += " popup";
+    else if (ui.graphExpanded === key) cls += " expanded";
+    const card = el("div", cls);
+    card.dataset.key = key;
+    card.dataset.metric = metric.key;
     const head = el("div", "head");
-    const titleNode = el("span", "title", title);
+    const left = el("span", "head-left");
+    left.appendChild(moveButton(title));
+    const titleNode = el("span", "title", ui.popupGraph ? poolLabel(pool) + " \u00b7 " + title : title);
     if (atLimit) titleNode.appendChild(flame(pool.name + ": " + title + " " + t("max"), true));
-    head.appendChild(titleNode);
-    head.appendChild(el("span", "now", current));
+    left.appendChild(titleNode);
+    head.appendChild(left);
+    const right = el("span", "head-right");
+    right.appendChild(el("span", "now", current));
+    right.appendChild(popupButton(pool.name, metric.key, title));
+    right.appendChild(fullscreenButton(card, title));
+    head.appendChild(right);
     card.appendChild(head);
+    // Memory is sampled in KB: show it as KB / MB / GB on the axis and stats.
+    const format = metric.key === "memory_kb" ? (kb) => fmtMem(Math.round(kb)) : fmtStat;
     card.appendChild(spark(
       values,
       times,
       cssVar(metric.color),
       thresholds,
-      title + ": " + current + " · " + t("last_measurements", history.length)
+      title + ": " + current + " · " + t("last_measurements", history.length),
+      format
     ));
 
     const yStats = values.length ? [
-      ["min", fmtStat(Math.min(...values))],
-      ["max", fmtStat(Math.max(...values))],
-      ["avg", fmtStat(values.reduce((a, b) => a + b, 0) / values.length)]
+      ["min", format(Math.min(...values))],
+      ["max", format(Math.max(...values))],
+      ["avg", format(values.reduce((a, b) => a + b, 0) / values.length)]
     ] : [["min", "-"], ["max", "-"], ["avg", "-"]];
     const xStats = times.length ? [
       ["min", fmtTime(Math.min(...times))],
@@ -1669,15 +2415,43 @@
     const pools = (ui.data && ui.data.pools) || [];
     const history = (ui.data && ui.data.history) || [];
     if (ui.graph >= pools.length) ui.graph = 0;
-    subtabs($("graphPools"), pools.map((pool) => pool.name), ui.graph, (i) => { ui.graph = i; renderGraphs(); });
+    subtabs($("graphPools"), pools.map((pool) => poolLabel(pool)), ui.graph,
+      (i) => { ui.graph = i; renderGraphs(); }, "pools", poolGroupLabels(pools));
+    // Never rebuild the grid under a chart being dragged.
+    if (ui.draggingGraph) return;
     const grid = $("graphGrid");
-    grid.textContent = "";
-    const pool = currentPool("graph");
-    if (!pool) {
-      grid.appendChild(el("div", "empty-state", t("no_pool")));
+    let pool;
+    let metrics = orderedMetrics();
+    if (ui.popupGraph) {
+      // Popup window: one chart, found by pool key and metric.
+      pool = pools.find((item) => item.name === ui.popupGraph.pool) || null;
+      metrics = metrics.filter((metric) => metric.key === ui.popupGraph.metric);
+      if (pool && metrics.length) document.title = poolLabel(pool) + " \u00b7 " + t(metrics[0].label) + " \u00b7 fpm-monitor";
+    } else {
+      renderGraphSummary();
+      pool = currentPool("graph");
+    }
+    if (!pool || !metrics.length) {
+      grid.replaceChildren(el("div", "empty-state", t("no_pool")));
       return;
     }
-    METRICS.forEach((metric) => grid.appendChild(graphCard(pool, metric, history)));
+    // Build the new charts first, then swap them in one go. Emptying the grid
+    // beforehand collapsed the page for an instant (drawing a chart reads the
+    // CSS colours, which forces a layout) and the browser scrolled back up.
+    const cards = metrics.map((metric) => graphCard(pool, metric, history));
+    // Same charts as before: refresh them in place. Replacing the card that is
+    // in full screen would make the browser leave full screen.
+    const current = Array.from(grid.children);
+    const same = current.length === cards.length
+      && current.every((card, i) => card.dataset.key === cards[i].dataset.key);
+    if (!same) {
+      grid.replaceChildren(...cards);
+      return;
+    }
+    current.forEach((card, i) => {
+      if (card.className !== cards[i].className) card.className = cards[i].className;
+      card.replaceChildren(...Array.from(cards[i].childNodes));
+    });
   }
 
   // ---------- Logs ----------
@@ -1747,11 +2521,17 @@
     return severity ? "line-" + severity : "";
   }
 
-  function accessLineClass(line) {
-    // The status follows the quoted request in Apache,
-    // Nginx, and PHP-FPM's default access-log formats.
+  // HTTP status class of an access-log line ("4xx"…), "other" when none is
+  // found. The status follows the quoted request in Apache, Nginx, and
+  // PHP-FPM's default access-log formats.
+  function accessStatus(line) {
     const match = line.match(/"\s+([1-5]\d{2})\b/);
-    return match ? "status-" + match[1].charAt(0) + "xx" : "";
+    return match ? match[1].charAt(0) + "xx" : "other";
+  }
+
+  function accessLineClass(line) {
+    const status = accessStatus(line);
+    return status === "other" ? "" : "status-" + status;
   }
 
   function logLineClass(line, kind) {
@@ -1771,59 +2551,161 @@
     });
   }
 
-  function filterLogLines(lines, kind, poolName) {
+  // Severity (PHP log), HTTP status (access log) and the free-text search,
+  // which applies to every kind of log.
+  function filterLogLines(lines, kind) {
     let out = lines;
     if (kind === "php") {
       out = out.filter((line) => ui.logFilters.indexOf(phpSeverity(line) || "other") >= 0);
+    } else if (kind === "access") {
+      out = out.filter((line) => ui.statusFilters.indexOf(accessStatus(line)) >= 0);
     }
-    return filterLogByPool(out, poolName);
+    const query = ui.logSearch.trim().toLowerCase();
+    if (query) out = out.filter((line) => line.toLowerCase().indexOf(query) >= 0);
+    return out;
   }
 
-  function appendLogLines(pre, lines, kind) {
+  // Appends `text`, with every occurrence of the search wrapped in <mark>.
+  function appendHighlighted(parent, text, query) {
+    const lower = text.toLowerCase();
+    // Case folding that changes the length would shift the offsets.
+    if (!query || lower.length !== text.length) {
+      parent.appendChild(document.createTextNode(text));
+      return;
+    }
+    let from = 0;
+    let at = lower.indexOf(query);
+    while (at >= 0) {
+      if (at > from) parent.appendChild(document.createTextNode(text.slice(from, at)));
+      parent.appendChild(el("mark", "", text.slice(at, at + query.length)));
+      from = at + query.length;
+      at = lower.indexOf(query, from);
+    }
+    if (from < text.length) parent.appendChild(document.createTextNode(text.slice(from)));
+  }
+
+  function appendLogLines(pre, lines, kind, query) {
     lines.forEach((line, index) => {
       if (index) pre.appendChild(document.createTextNode("\n"));
       const cls = logLineClass(line, kind);
-      if (cls) pre.appendChild(el("span", cls, line));
-      else pre.appendChild(document.createTextNode(line));
+      const holder = cls ? el("span", cls) : document.createDocumentFragment();
+      appendHighlighted(holder, line, query);
+      pre.appendChild(holder);
     });
   }
 
-  function replaceLogLines(pre, lines, kind) {
+  function replaceLogLines(pre, lines, kind, query) {
     pre.textContent = "";
     pre.classList.toggle("empty", !lines.length);
-    if (lines.length) appendLogLines(pre, lines, kind);
+    if (lines.length) appendLogLines(pre, lines, kind, query);
     else pre.textContent = t("no_entries");
   }
 
-  function severitySummary() {
-    if (ui.logFilters.length === SEVERITIES.length) return t("severity");
-    if (!ui.logFilters.length) return "–";
-    return SEVERITIES
-      .filter(([value]) => ui.logFilters.indexOf(value) >= 0)
-      .map(([, labelKey]) => t(labelKey))
-      .join(", ");
+  // Shows the filtered lines of `source` in the log box. `toBottom` jumps to
+  // the newest line (a filter just changed); otherwise the tail is only
+  // followed by a reader who is already at the bottom.
+  function showLogLines(box, source, kind, toBottom) {
+    const pre = box.querySelector("pre");
+    const scoped = filterLogByPool(source.lines, source.name);
+    const lines = filterLogLines(scoped, kind.lines);
+    const query = ui.logSearch.trim().toLowerCase();
+
+    const count = box.querySelector(".log-count");
+    if (count) {
+      const filtered = lines.length !== scoped.length || !!query;
+      setText(count, filtered ? t("lines_shown", lines.length, scoped.length) : "");
+      count.hidden = !filtered;
+    }
+
+    // Nothing new: leave the text alone (selection and position included).
+    const signature = [ui.lang, ui.logFilters.join(), ui.statusFilters.join(), query].join("|")
+      + "\n" + lines.join("\n");
+    if (pre.dataset.signature === signature) return;
+    pre.dataset.signature = signature;
+    const top = pre.scrollTop;
+    const left = pre.scrollLeft;
+    const following = pre.scrollHeight - pre.scrollTop - pre.clientHeight < 8;
+    replaceLogLines(pre, lines, kind.lines, query);
+    pre.scrollTop = toBottom || following ? pre.scrollHeight : top;
+    pre.scrollLeft = left;
   }
 
-  // Changing the selection does not rebuild the header: the menu stays
-  // open and focus on the checkbox is preserved.
-  function applyFilterChange() {
-    const box = $("logGrid").querySelector(".log");
+  function currentLogSource() {
     const logs = (ui.data && ui.data.logs) || [];
     const log = logs[ui.log];
-    if (!box || !log) return;
+    if (!log) return null;
     const kind = LOG_TYPES[ui.logType];
-    const source = { name: log.name, path: log[kind.path], lines: log[kind.lines] || [] };
-    const pre = box.querySelector("pre");
-    replaceLogLines(pre, filterLogLines(source.lines, kind.lines, source.name), kind.lines);
-    pre.scrollTop = pre.scrollHeight;
-    const toggle = box.querySelector(".multi-toggle");
-    if (toggle) toggle.textContent = severitySummary();
+    // Lines are filtered on the real pool name, the one PHP-FPM writes.
+    return { kind, source: { name: log.pool || log.name, path: log[kind.path], lines: log[kind.lines] || [] } };
   }
+
+  // A filter or the search changed: the header is kept as it is, so an open
+  // menu stays open and the focus stays in the search field.
+  function applyFilterChange() {
+    const box = $("logGrid").querySelector(".log");
+    const current = currentLogSource();
+    if (!box || !current) return;
+    showLogLines(box, current.source, current.kind, true);
+  }
+
+  // Multi-select drop-down collapsed onto a single line. `options` are
+  // [value, text] pairs; `get` / `set` read and store the chosen values.
+  function multiSelect(name, label, options, get, set) {
+    const wrap = el("div", "multiselect");
+    const toggle = el("button", "multi-toggle");
+    toggle.type = "button";
+    toggle.dataset.control = name;
+    toggle.title = label;
+    toggle.setAttribute("aria-label", label);
+    toggle.setAttribute("aria-haspopup", "true");
+    toggle.setAttribute("aria-expanded", String(ui.filterOpen === name));
+    const summary = () => {
+      const chosen = options.filter(([value]) => get().indexOf(value) >= 0);
+      if (chosen.length === options.length) return label;
+      if (!chosen.length) return "–";
+      return chosen.map(([, text]) => text).join(", ");
+    };
+    toggle.textContent = summary();
+
+    const menu = el("div", "multi-menu");
+    menu.dataset.menu = name;
+    menu.hidden = ui.filterOpen !== name;
+    options.forEach(([value, text]) => {
+      const option = el("label", "multi-option");
+      const check = el("input");
+      check.type = "checkbox";
+      check.value = value;
+      check.checked = get().indexOf(value) >= 0;
+      check.addEventListener("change", () => {
+        const checked = Array.from(menu.querySelectorAll("input:checked")).map((input) => input.value);
+        set(options.map(([item]) => item).filter((item) => checked.indexOf(item) >= 0));
+        toggle.textContent = summary();
+        applyFilterChange();
+      });
+      option.appendChild(check);
+      option.appendChild(el("span", "", text));
+      menu.appendChild(option);
+    });
+
+    toggle.addEventListener("click", () => {
+      ui.filterOpen = ui.filterOpen === name ? null : name;
+      document.querySelectorAll(".multi-menu").forEach((item) => {
+        item.hidden = item.dataset.menu !== ui.filterOpen;
+      });
+      document.querySelectorAll(".multi-toggle").forEach((item) => {
+        item.setAttribute("aria-expanded", String(item.dataset.control === ui.filterOpen));
+      });
+    });
+    wrap.appendChild(toggle);
+    wrap.appendChild(menu);
+    return wrap;
+  }
+
+  const STATUSES = ["1xx", "2xx", "3xx", "4xx", "5xx", "other"];
 
   function logColumn(kind, source, key) {
     const title = t(kind.label);
     const path = source.path || "-";
-    const lines = filterLogLines(source.lines, kind.lines, source.name);
     const box = el("div", "log");
     box.dataset.key = key;
     const head = el("div", "head");
@@ -1832,62 +2714,58 @@
     info.appendChild(el("span", "", path));
     head.appendChild(info);
 
+    const tools = el("div", "log-tools");
+    // Free-text search, for every kind of log.
+    const search = el("input", "log-search");
+    search.type = "search";
+    search.dataset.control = "search";
+    search.placeholder = t("search");
+    search.setAttribute("aria-label", t("search") + ": " + title);
+    search.value = ui.logSearch;
+    search.addEventListener("input", () => {
+      ui.logSearch = search.value;
+      applyFilterChange();
+    });
+    search.addEventListener("keydown", (event) => {
+      if (event.key === "Escape" && search.value) {
+        search.value = "";
+        ui.logSearch = "";
+        applyFilterChange();
+        event.stopPropagation();
+      }
+    });
+    tools.appendChild(search);
+
     if (kind.lines === "php") {
-      // Multi-select drop-down collapsed onto a single line.
-      const wrap = el("div", "multiselect");
-      const toggle = el("button", "multi-toggle", severitySummary());
-      toggle.type = "button";
-      toggle.dataset.control = "severity";
-      toggle.title = t("severity");
-      toggle.setAttribute("aria-label", t("severity"));
-      toggle.setAttribute("aria-haspopup", "true");
-      toggle.setAttribute("aria-expanded", String(ui.filterOpen));
-
-      const menu = el("div", "multi-menu");
-      menu.hidden = !ui.filterOpen;
-      SEVERITIES.forEach(([value, labelKey]) => {
-        const option = el("label", "multi-option");
-        const check = el("input");
-        check.type = "checkbox";
-        check.value = value;
-        check.checked = ui.logFilters.indexOf(value) >= 0;
-        check.addEventListener("change", () => {
-          const checked = Array.from(menu.querySelectorAll("input:checked"))
-            .map((input) => input.value);
-          ui.logFilters = SEVERITIES
-            .map(([item]) => item)
-            .filter((item) => checked.indexOf(item) >= 0);
-          applyFilterChange();
-        });
-        option.appendChild(check);
-        option.appendChild(el("span", "", t(labelKey)));
-        menu.appendChild(option);
-      });
-
-      toggle.addEventListener("click", () => {
-        ui.filterOpen = !ui.filterOpen;
-        menu.hidden = !ui.filterOpen;
-        toggle.setAttribute("aria-expanded", String(ui.filterOpen));
-      });
-      wrap.appendChild(toggle);
-      wrap.appendChild(menu);
-      head.appendChild(wrap);
+      tools.appendChild(multiSelect("severity", t("severity"),
+        SEVERITIES.map(([value, labelKey]) => [value, t(labelKey)]),
+        () => ui.logFilters, (values) => { ui.logFilters = values; }));
+    } else if (kind.lines === "access") {
+      tools.appendChild(multiSelect("status", t("http_status"),
+        STATUSES.map((value) => [value, value === "other" ? t("severity_other") : value]),
+        () => ui.statusFilters, (values) => { ui.statusFilters = values; }));
     }
+
+    const count = el("span", "log-count");
+    count.hidden = true;
+    count.setAttribute("aria-live", "polite");
+    tools.appendChild(count);
 
     const copy = el("button", "copy-btn");
     copy.innerHTML = ICON_COPY;
     copy.type = "button";
     copy.title = t("copy");
     copy.setAttribute("aria-label", t("copy") + ": " + title);
-    head.appendChild(copy);
+    tools.appendChild(copy);
+    head.appendChild(tools);
     box.appendChild(head);
 
-    const pre = el("pre", lines.length ? "" : "empty");
+    const pre = el("pre");
     pre.tabIndex = 0;
     pre.setAttribute("aria-label", title + ": " + path);
-    replaceLogLines(pre, lines, kind.lines);
     copy.addEventListener("click", () => copyText(pre.textContent, copy, title));
     box.appendChild(pre);
+    showLogLines(box, source, kind, true);
     return box;
   }
 
@@ -1925,10 +2803,25 @@
     renderLogs();
   }
 
+  // First level of the log selection: the services that have logs.
+  function logGroups() {
+    const logs = (ui.data && ui.data.logs) || [];
+    return serviceGroups(logs, (log) => log.service, false);
+  }
+
   function renderLogs() {
     const logs = (ui.data && ui.data.logs) || [];
     if (ui.log >= logs.length) ui.log = 0;
-    updateSelect($("logPoolSelect"), logs.map((log, i) => ({ value: i, label: log.name })), ui.log);
+    // Service first, then the pools of that service only.
+    const groups = logGroups();
+    let current = groups.findIndex((group) => group.items.some((entry) => entry.index === ui.log));
+    if (current < 0) current = 0;
+    $("logServiceControl").hidden = !services().length;
+    updateSelect($("logServiceSelect"),
+      groups.map((group, i) => ({ value: i, label: serviceLabel(group.service) })), current);
+    const entries = groups[current] ? groups[current].items : [];
+    updateSelect($("logPoolSelect"),
+      entries.map((entry) => ({ value: entry.index, label: entry.item.pool || entry.item.name })), ui.log);
 
     const grid = $("logGrid");
     if (!logs.length) {
@@ -1944,29 +2837,54 @@
     updateSelect($("logTypeSelect"),
       types.map(({ kind, index }) => ({ value: index, label: t(kind.label) })), ui.logType);
 
-    const kind = LOG_TYPES[ui.logType];
-    const source = { name: log.name, path: log[kind.path], lines: log[kind.lines] || [] };
+    const { kind, source } = currentLogSource();
     const key = ui.lang + ":" + ui.log + ":" + ui.logType;
     const existing = grid.querySelector(".log");
 
-    // Same selection: replace only the lines, never the header.
-    // The filter and focus survive automatic refreshes.
+    // Same selection: replace only the lines, never the header. The filters,
+    // the search and the focus survive automatic refreshes.
     if (existing && existing.dataset.key === key) {
-      const pre = existing.querySelector("pre");
-      replaceLogLines(pre, filterLogLines(source.lines, kind.lines, source.name), kind.lines);
-      pre.scrollTop = pre.scrollHeight;
+      showLogLines(existing, source, kind, false);
       return;
     }
 
-    grid.textContent = "";
-    grid.appendChild(logColumn(kind, source, key));
-    grid.querySelectorAll("pre").forEach((pre) => { pre.scrollTop = pre.scrollHeight; });
+    grid.replaceChildren(logColumn(kind, source, key));
   }
 
   // ---------- Configurations ----------
 
-  function poolLabel(pool) {
-    return pool.name + (pool.version ? " (" + pool.version + ")" : "");
+  // PHP version worth showing next to a pool: none when the service above it
+  // already says it.
+  function poolVersionBadge(pool, service) {
+    if (!pool.version) return null;
+    const owner = service === undefined ? serviceById(pool.service) : service;
+    return owner && owner.version === pool.version ? null : pool.version;
+  }
+
+  // Name shown for a pool under its service: the real pool name, never the
+  // internal "www@8.3" key, with the version only when it adds something.
+  function poolLabel(pool, service) {
+    const name = pool.pool || pool.name;
+    const version = poolVersionBadge(pool, service);
+    return version ? name + " (" + version + ")" : name;
+  }
+
+  // Service of a configured pool: the one of the monitored pool with the
+  // same name and PHP version.
+  function configService(pool) {
+    const match = ((ui.data && ui.data.pools) || []).find((item) =>
+      item.pool === pool.name && (item.version || null) === (pool.version || null));
+    return match ? serviceById(match.service) : null;
+  }
+
+  // Configured pools, in service order like everywhere else.
+  function configPools(config) {
+    const pools = (config && config.pools) || [];
+    if (!services().length) return pools;
+    return serviceGroups(pools, (pool) => {
+      const service = configService(pool);
+      return service ? service.id : null;
+    }, false).reduce((all, group) => all.concat(group.items.map((entry) => entry.item)), []);
   }
 
   function renderInstallations(items) {
@@ -1985,13 +2903,22 @@
 
   function renderConfigs() {
     const config = (ui.data && ui.data.config) || { globals: [], pools: [] };
-    const pools = config.pools || [];
-    renderInstallations(config.installations);
-    const names = [t("global_directives")].concat(pools.map(poolLabel));
+    const pools = configPools(config);
+    // With services, the hierarchy is service > pools: the per-version
+    // installation cards would only repeat it.
+    renderInstallations(services().length ? [] : config.installations);
+    const names = [t("global_directives")].concat(pools.map((pool) => poolLabel(pool, configService(pool))));
     if (ui.cfg >= names.length) ui.cfg = 0;
-    subtabs($("cfgPools"), names, ui.cfg, (i) => { ui.cfg = i; renderConfigs(); });
+    const labels = services().length
+      ? [null].concat(pools.map((pool) => serviceLabel(configService(pool))))
+      : null;
+    subtabs($("cfgPools"), names, ui.cfg, (i) => { ui.cfg = i; renderConfigs(); }, "pools", labels);
 
     const body = $("cfgBody");
+    const shown = ui.cfg === 0 ? config.globals : pools[ui.cfg - 1];
+    const signature = ui.lang + ":" + ui.cfg + ":" + JSON.stringify(shown || null);
+    if (body.dataset.signature === signature) return;
+    body.dataset.signature = signature;
     body.textContent = "";
     let directives;
     if (ui.cfg === 0) {
@@ -1999,8 +2926,9 @@
       directives = config.globals || [];
     } else {
       const pool = pools[ui.cfg - 1];
-      $("cfgTitle").textContent =
-        t("pool") + " " + pool.name + (pool.version ? " · PHP-FPM " + pool.version : "");
+      const owner = configService(pool);
+      $("cfgTitle").textContent = t("pool") + " " + pool.name
+        + (owner ? " · " + owner.name : pool.version ? " · PHP-FPM " + pool.version : "");
       if (pool.config_file) body.appendChild(el("div", "cfg-file", pool.config_file));
       directives = pool.directives || [];
     }
@@ -2039,17 +2967,22 @@
   function renderPhpPools() {
     const pools = (ui.data && ui.data.pools) || [];
     if (ui.php >= pools.length) ui.php = 0;
-    const names = pools.map(poolLabel);
+    const names = pools.map((pool) => poolLabel(pool));
+    const labels = poolGroupLabels(pools);
     const list = $("phpMenuList");
-    const signature = ui.lang + ":" + ui.php + ":" + names.join("\u0000");
+    const signature = ui.lang + ":" + ui.php + ":" + names.join("\u0000") + ":" + (labels || []).join("\u0000");
     if (list.dataset.signature !== signature) {
       list.dataset.signature = signature;
       list.textContent = "";
       if (!names.length) list.appendChild(el("div", "empty", t("no_pool")));
       names.forEach((name, i) => {
+        if (labels && labels[i] !== labels[i - 1]) {
+          list.appendChild(el("div", "group-label", labels[i]));
+        }
         const button = el("button", i === ui.php ? "active" : "", name);
         button.type = "button";
         button.setAttribute("role", "menuitem");
+        button.setAttribute("aria-label", name);
         button.setAttribute("aria-current", i === ui.php ? "true" : "false");
         button.addEventListener("click", () => {
           selectPhpPool(i, true);
@@ -2060,7 +2993,7 @@
       });
     }
 
-    subtabs($("phpPools"), names, ui.php, (i) => selectPhpPool(i, true));
+    subtabs($("phpPools"), names, ui.php, (i) => selectPhpPool(i, true), "pools", labels);
     const pool = pools[ui.php];
     const frame = $("phpInfoFrame");
     if (!pool) {
@@ -2077,9 +3010,153 @@
     }
   }
 
+  // ---------- Worker page (#worker/<pid>) ----------
+
+  async function loadWorker() {
+    const pid = ui.workerPid;
+    if (!pid) return;
+    // Once gone, a worker never comes back: a new process reusing the PID
+    // would be another worker. Stop asking.
+    if (ui.worker && ui.worker.pid === pid && ui.worker.gone) return;
+    try {
+      const response = await fetch("/api/worker?pid=" + encodeURIComponent(pid), { cache: "no-store" });
+      if (response.status === 404) {
+        // Killed, recycled or never there: only the message is shown.
+        ui.worker = { pid, gone: true };
+      } else if (!response.ok) {
+        throw new Error("HTTP " + response.status);
+      } else {
+        ui.worker = await response.json();
+      }
+    } catch (err) {
+      ui.worker = Object.assign({}, ui.worker && ui.worker.pid === pid ? ui.worker : { pid }, { error: err.message });
+    }
+    if (ui.workerPid === pid) renderWorker();
+  }
+
+  function detailPanel(title, child) {
+    const panel = el("div", "panel");
+    panel.appendChild(el("h2", "", title));
+    panel.appendChild(child);
+    return panel;
+  }
+
+  function pairsTable(caption, pairs) {
+    const table = el("table", "directives");
+    table.appendChild(el("caption", "visually-hidden", caption));
+    const tbody = document.createElement("tbody");
+    pairs.forEach(([key, value]) => {
+      const tr = document.createElement("tr");
+      tr.appendChild(el("td", "", key));
+      tr.appendChild(el("td", "", value));
+      tbody.appendChild(tr);
+    });
+    table.appendChild(tbody);
+    return table;
+  }
+
+  function tracePre(lines, label) {
+    const pre = el("pre", "trace", lines.join("\n"));
+    pre.tabIndex = 0;
+    pre.setAttribute("aria-label", label);
+    return pre;
+  }
+
+  function renderWorker() {
+    const w = ui.worker;
+    const pid = ui.workerPid;
+    if (!pid) return;
+    let title = t("worker") + " " + pid;
+    if (w && w.name) title += " \u00b7 " + t("pool") + " " + w.name;
+    if (w && w.service_name) title += " \u00b7 " + w.service_name;
+    setText($("workerTitle"), title);
+
+    const note = $("workerNote");
+    let message = "";
+    if (w && w.gone) message = t("w_gone");
+    else if (w && w.error) message = t("cannot_reach") + " " + w.error;
+    else if (w && w.limited) message = t("w_limited");
+    setText(note, message);
+    note.classList.toggle("show", !!message);
+
+    if (!w || w.gone || w.state === undefined) {
+      syncCards($("workerCards"), []);
+      $("workerBody").textContent = "";
+      ui.workerSignature = "";
+      return;
+    }
+
+    syncCards($("workerCards"), [
+      [t("w_state"), w.state, stateText(w.state)],
+      [t("w_uptime"), fmtDuration(w.uptime_secs), "CPU " + (w.cpu_secs === null ? "-" : w.cpu_secs + " s")],
+      [t("mem"), fmtMem(w.rss_kb), t("max") + " " + fmtMem(w.vm_hwm_kb)]
+    ]);
+    const cards = $("workerCards").children;
+    cards[0].children[1].classList.toggle("bad", abnormalState(w.state));
+
+    // Timers move every second; the panels below only change with the data.
+    const signature = ui.lang + JSON.stringify([w.syscall, w.waiting_on, w.command, w.cwd, w.threads,
+      w.voluntary_switches, w.involuntary_switches, w.kernel_stack, w.files, w.io, w.slow_trace, w.log, w.slow_path]);
+    if (signature === ui.workerSignature) return;
+    ui.workerSignature = signature;
+    const body = $("workerBody");
+    body.textContent = "";
+
+    const activity = [];
+    const add = (key, value) => { if (value !== null && value !== undefined && value !== "") activity.push([key, String(value)]); };
+    add("syscall", w.syscall);
+    add("fd", w.waiting_on);
+    add("cmd", w.command);
+    add("cwd", w.cwd);
+    add("threads", w.threads);
+    if (w.voluntary_switches !== null && w.voluntary_switches !== undefined) {
+      add("ctx switches", w.voluntary_switches + " / " + opt(w.involuntary_switches));
+    }
+    const activityBox = document.createDocumentFragment();
+    activityBox.appendChild(activity.length
+      ? pairsTable(t("w_activity"), activity)
+      : el("div", "empty-state", t("no_entries")));
+    if ((w.kernel_stack || []).length) activityBox.appendChild(tracePre(w.kernel_stack, "kernel stack"));
+    body.appendChild(detailPanel(t("w_activity"), activityBox));
+
+    const slow = document.createDocumentFragment();
+    if (w.slow_path) slow.appendChild(el("div", "cfg-file", w.slow_path));
+    slow.appendChild((w.slow_trace || []).length
+      ? tracePre(w.slow_trace, t("w_slow_trace"))
+      : el("div", "empty-state", t("no_entries")));
+    body.appendChild(detailPanel(t("w_slow_trace"), slow));
+
+    if ((w.log || []).length) body.appendChild(detailPanel(t("log_php"), tracePre(w.log, t("log_php"))));
+    if ((w.files || []).length) {
+      body.appendChild(detailPanel(t("w_open_files") + " (" + w.files.length + ")", pairsTable(t("w_open_files"), w.files)));
+    }
+    if ((w.io || []).length) body.appendChild(detailPanel("I/O", pairsTable("I/O", w.io)));
+  }
+
+  // "worker/1234" selects the worker page; anything else is a panel name.
+  function tabFromHash() {
+    const hash = window.location.hash.slice(1);
+    // "graph/<pool>/<metric>": one chart alone, in a popup window.
+    const single = hash.match(/^graph\/([^/]+)\/([a-z_]+)$/);
+    if (single) {
+      ui.popupGraph = { pool: decodeURIComponent(single[1]), metric: single[2] };
+      document.body.classList.add("popup-graph");
+      return "graphs";
+    }
+    const match = hash.match(/^worker\/(\d+)$/);
+    if (!match) return hash;
+    const pid = Number(match[1]);
+    if (ui.workerPid !== pid) {
+      ui.workerPid = pid;
+      ui.worker = null;
+      ui.workerSignature = "";
+    }
+    return "worker";
+  }
+
   // ---------- Tabs & polling ----------
 
-  const PANELS = ["monitoring", "graphs", "logs", "configs", "infophp"];
+  const PANELS = ["monitoring", "graphs", "logs", "configs", "infophp", "worker"];
   const headerBar = document.querySelector("header");
   const menuToggle = $("menuToggle");
   const mobileMenu = window.matchMedia("(max-width: 600px)");
@@ -2096,14 +3173,19 @@
   }
 
   function setTab(tab, updateHash) {
+    ui.graphExpanded = null;
     if (PANELS.indexOf(tab) < 0) return;
     closeMenu(true);
+    if (tab === "worker" && !ui.workerPid) tab = "monitoring";
     ui.tab = tab;
-    if (updateHash !== false && window.location.hash !== "#" + tab) {
-      window.history.replaceState(null, "", "#" + tab);
+    const hash = tab === "worker" ? "worker/" + ui.workerPid : tab;
+    if (updateHash !== false && window.location.hash !== "#" + hash) {
+      window.history.replaceState(null, "", "#" + hash);
     }
+    // The worker page is reached from the monitoring table.
+    const navTab = tab === "worker" ? "monitoring" : tab;
     document.querySelectorAll("#tabs button[data-tab]").forEach((button) => {
-      const active = button.dataset.tab === tab;
+      const active = button.dataset.tab === navTab;
       button.classList.toggle("active", active);
       button.setAttribute("aria-selected", String(active));
       button.tabIndex = active ? 0 : -1;
@@ -2111,6 +3193,10 @@
     document.querySelectorAll("section[data-panel]").forEach((section) => {
       section.hidden = section.dataset.panel !== tab;
     });
+    if (tab === "worker") {
+      renderWorker();
+      loadWorker();
+    }
   }
 
   function cycleSub(dir) {
@@ -2127,7 +3213,7 @@
       }
       renderLogs();
     } else if (ui.tab === "configs") {
-      const total = 1 + ((ui.data && ui.data.config && ui.data.config.pools) || []).length;
+      const total = 1 + configPools(ui.data && ui.data.config).length;
       ui.cfg = (ui.cfg + dir + total) % total;
       renderConfigs();
     } else if (ui.tab === "infophp" && pools.length) {
@@ -2139,6 +3225,9 @@
     const data = ui.data;
     if (!data) return;
     const focus = focusSnapshot();
+    // A refresh must never move the reader: remember where the page is.
+    const scrollX = window.scrollX;
+    const scrollY = window.scrollY;
     setText($("updated"), fmtTime(data.updated));
     const banner = $("error");
     if (data.error) {
@@ -2151,17 +3240,18 @@
 
     const pools = data.pools || [];
     renderCards(pools);
-    renderGraphSummary();
     renderPools();
     renderGraphs();
     renderLogs();
     renderConfigs();
     renderPhpPools();
+    if (ui.tab === "worker") renderWorker();
 
     const masters = (data.masters || []).join(", ") || "-";
     setText($("footerMeta"),
       t("refresh") + " " + (data.interval || 1) + "s · " + t("master_pid") + " " + masters);
     restoreFocus(focus);
+    if (window.scrollX !== scrollX || window.scrollY !== scrollY) window.scrollTo(scrollX, scrollY);
   }
 
   async function poll() {
@@ -2172,6 +3262,7 @@
       ui.data = await response.json();
       if (ui.data.interval) delay = Math.max(500, ui.data.interval * 1000);
       render();
+      if (ui.tab === "worker") loadWorker();
     } catch (err) {
       const banner = $("error");
       banner.textContent = t("cannot_reach") + " " + err.message;
@@ -2216,22 +3307,34 @@
     document.querySelectorAll(".multi-toggle").forEach((toggle) => {
       toggle.setAttribute("aria-expanded", "false");
     });
-    ui.filterOpen = false;
+    ui.filterOpen = null;
   });
 
   document.addEventListener("keydown", (event) => {
     if (event.key === "Escape") {
       closeMenu(true);
       closePhpMenu();
+      if (ui.graphExpanded) {
+        ui.graphExpanded = null;
+        renderGraphs();
+      }
     }
   });
 
   mobileMenu.addEventListener("change", () => closeMenu(false));
 
+  // Entering or leaving full screen (Escape included): update the icons.
+  document.addEventListener("fullscreenchange", () => renderGraphs());
+
   $("language").addEventListener("change", (event) => {
     applyLanguage(event.target.value, true);
   });
 
+  $("logServiceSelect").addEventListener("change", (event) => {
+    const group = logGroups()[Number(event.target.value)];
+    if (group && group.items.length) ui.log = group.items[0].index;
+    selectLogType(ui.logType);
+  });
   $("logPoolSelect").addEventListener("change", (event) => {
     ui.log = Number(event.target.value);
     selectLogType(ui.logType);
@@ -2242,7 +3345,7 @@
   });
 
   window.addEventListener("hashchange", () => {
-    setTab(window.location.hash.slice(1), false);
+    setTab(tabFromHash(), false);
   });
 
   document.addEventListener("keydown", (event) => {
@@ -2292,7 +3395,7 @@
     loadOpenPools();
     await loadI18n();
     poll();
-    const initial = window.location.hash.slice(1);
+    const initial = tabFromHash();
     setTab(PANELS.indexOf(initial) >= 0 ? initial : "monitoring", false);
   }
 
