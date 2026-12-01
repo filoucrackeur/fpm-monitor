@@ -975,7 +975,7 @@ impl Request {
             path: path.to_string(),
             host: Some("127.0.0.1:8471".to_string()),
             // The operator: the user running the tests.
-            peer_uid: service::own_uid(),
+            peer_uid: service::own_uid().or(Some(0)),
             ..Default::default()
         }
     }
@@ -1778,7 +1778,7 @@ mod tests {
                 origin: Some("http://127.0.0.1:8471".to_string()),
                 token: token.map(str::to_string),
                 body: body.to_string(),
-                peer_uid: service::own_uid(),
+                peer_uid: service::own_uid().or(Some(0)),
             },
         )
     }
@@ -2177,7 +2177,7 @@ mod tests {
             origin: Some("https://evil.example".to_string()),
             token: Some(token.clone()),
             body: stop.to_string(),
-            peer_uid: service::own_uid(),
+            peer_uid: service::own_uid().or(Some(0)),
         };
         assert_eq!(respond(&server, &foreign).status, 403);
         foreign.origin = None;
