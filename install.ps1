@@ -13,7 +13,7 @@
     needed. Use -InstallDir to choose another directory.
 
 .PARAMETER Version
-    Release to download: "latest" (default), "1.8.1" or "v1.8.1".
+    Release to download: "latest" (default), "1.9.0" or "v1.9.0".
 
 .PARAMETER Bin
     Install this local executable instead of downloading a release.
@@ -35,7 +35,7 @@
     .\install.ps1 -Bin .\target\release\fpm-monitor.exe
 
 .EXAMPLE
-    .\install.ps1 -Version 1.8.1 -InstallDir "$env:LOCALAPPDATA\bin"
+    .\install.ps1 -Version 1.9.0 -InstallDir "$env:LOCALAPPDATA\bin"
 
 .EXAMPLE
     .\install.ps1 -Uninstall
