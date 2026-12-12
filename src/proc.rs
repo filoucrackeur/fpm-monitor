@@ -566,27 +566,31 @@ mod bsd {
     use super::*;
     use std::process::Command;
 
-    /// Scans processes via `ps`: pid, parent, state, RSS and command line.
-    /// The master ("php-fpm: master process (...)") is excluded from the workers.
+    /// Scans processes via `ps`: pid, parent, state, RSS, owner and command
+    /// line. The master ("php-fpm: master process (...)") is excluded from the
+    /// workers. The owner is taken from the live process rather than the
+    /// configuration: PHP-FPM ignores the pool `user` directive when it does
+    /// not run as root, so the two can legitimately differ.
     pub fn scan() -> io::Result<ScanResult> {
         let out = Command::new("ps")
-            .args(["-axo", "pid=,ppid=,state=,rss=,command="])
+            .args(["-axo", "pid=,ppid=,state=,rss=,uid=,command="])
             .output()?;
         if !out.status.success() {
             return Err(io::Error::other("ps exited with an error status"));
         }
         let text = String::from_utf8_lossy(&out.stdout);
-        let found: Vec<(i32, i32, char, i64, String)> = text
+        let found: Vec<(i32, i32, char, i64, u32, String)> = text
             .lines()
             .filter_map(parse_ps_line)
-            .filter(|(_, _, _, _, cmd)| cmd.contains("php-fpm:"))
+            .filter(|(_, _, _, _, _, cmd)| cmd.contains("php-fpm:"))
             .collect();
 
         let mut master_info: Vec<MasterInfo> = found
             .iter()
-            .filter(|(_, _, _, _, cmd)| cmd.contains("master process"))
-            .map(|(pid, _, _, _, cmd)| MasterInfo {
+            .filter(|(_, _, _, _, _, cmd)| cmd.contains("master process"))
+            .map(|(pid, _, _, _, uid, cmd)| MasterInfo {
                 pid: *pid,
+                uid: Some(*uid),
                 config: config_from_command(cmd),
                 version: version_for(cmd, None),
                 ..Default::default()
@@ -594,7 +598,7 @@ mod bsd {
             .collect();
 
         let mut pools: Vec<PoolScan> = Vec::new();
-        for (pid, ppid, state, rss_kb, cmd) in &found {
+        for (pid, ppid, state, rss_kb, uid, cmd) in &found {
             if cmd.contains("master process") {
                 continue;
             }
@@ -619,7 +623,7 @@ mod bsd {
                     name,
                     version,
                     master,
-                    uid: None,
+                    uid: Some(*uid),
                     workers: vec![worker],
                 }),
             }
@@ -644,20 +648,21 @@ mod bsd {
             .unwrap_or(false)
     }
 
-    /// Parses a `ps -o pid=,ppid=,state=,rss=,command=` line, e.g. "1234 1 S  8192
-    /// php-fpm: pool www". The state may be multi-character ("Ss"): keep
-    /// the first one (R = running, S = sleeping, as in /proc/[pid]/stat).
-    fn parse_ps_line(line: &str) -> Option<(i32, i32, char, i64, String)> {
+    /// Parses a `ps -o pid=,ppid=,state=,rss=,uid=,command=` line, e.g. "1234 1
+    /// S  8192 501 php-fpm: pool www". The state may be multi-character ("Ss"):
+    /// keep the first one (R = running, S = sleeping, as in /proc/[pid]/stat).
+    fn parse_ps_line(line: &str) -> Option<(i32, i32, char, i64, u32, String)> {
         let mut f = line.split_whitespace();
         let pid = f.next()?.parse().ok()?;
         let ppid = f.next()?.parse().ok()?;
         let state = f.next()?.chars().next()?;
         let rss = f.next()?.parse().ok()?;
+        let uid = f.next()?.parse().ok()?;
         let cmd: Vec<&str> = f.collect();
         if cmd.is_empty() {
             return None;
         }
-        Some((pid, ppid, state, rss, cmd.join(" ")))
+        Some((pid, ppid, state, rss, uid, cmd.join(" ")))
     }
 
     /// TCP accept queue (backlog) of a pool, read from
@@ -722,18 +727,19 @@ mod bsd {
 
         #[test]
         fn parse_ps_worker_line() {
-            let (pid, ppid, state, rss, cmd) =
-                parse_ps_line("1234 4242 S  8192 php-fpm: pool www").unwrap();
+            let (pid, ppid, state, rss, uid, cmd) =
+                parse_ps_line("1234 4242 S  8192 501 php-fpm: pool www").unwrap();
             assert_eq!(pid, 1234);
             assert_eq!(ppid, 4242);
             assert_eq!(state, 'S');
             assert_eq!(rss, 8192);
+            assert_eq!(uid, 501);
             assert_eq!(cmd, "php-fpm: pool www");
         }
 
         #[test]
         fn parse_ps_state_multichar() {
-            let (_, _, state, _, _) = parse_ps_line("1234 1 Ss  8192 /sbin/launchd").unwrap();
+            let (_, _, state, _, _, _) = parse_ps_line("1234 1 Ss  8192 0 /sbin/launchd").unwrap();
             assert_eq!(state, 'S');
         }
 
@@ -741,7 +747,8 @@ mod bsd {
         fn parse_ps_garbage() {
             assert!(parse_ps_line("").is_none());
             assert!(parse_ps_line("abc def ghi jkl").is_none());
-            assert!(parse_ps_line("1234 S  8192").is_none());
+            assert!(parse_ps_line("1234 S  8192 501").is_none());
+            assert!(parse_ps_line("1234 1 S  8192 notauid cmd").is_none());
         }
 
         #[test]
@@ -845,6 +852,14 @@ mod tests {
             Some("/etc/php/8.2/fpm/php-fpm.conf")
         );
         assert_eq!(version_for(cmd, None).as_deref(), Some("8.2"));
+        assert_eq!(
+            version_for(
+                "php-fpm: master process (/etc/php/8.6/fpm/php-fpm.conf)",
+                None
+            )
+            .as_deref(),
+            Some("8.6")
+        );
         assert_eq!(
             version_for(
                 "php-fpm: master process (/usr/local/etc/php-fpm.conf)",

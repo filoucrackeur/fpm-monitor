@@ -153,8 +153,12 @@ fn main() {
     let files = config::discover_files(cli_config.as_deref());
     let full_cfg = config::load_files(&files);
     let identity = access::Identity::current();
+    // A pool named after an entry the launcher already owns is visible even
+    // when its configured `user` differs (PHP-FPM ignores that directive when
+    // it does not run as root). The scan is reused below when it exists.
+    let initial_scan = proc::scan().ok();
     let allowed = access::allowed_names(&identity, &full_cfg);
-    let cfg = access::filter_config(full_cfg, &allowed);
+    let cfg = access::filter_config(full_cfg, &allowed, initial_scan.as_ref(), identity.uid);
 
     if watch {
         let options = web::Options {
@@ -198,12 +202,15 @@ fn main() {
         return;
     }
 
-    let scan = match proc::scan() {
-        Ok(s) => s,
-        Err(e) => {
-            eprintln!("{}", i18n::l().read_proc.replace("{}", &e.to_string()));
-            exit(1);
-        }
+    let scan = match initial_scan {
+        Some(scan) => scan,
+        None => match proc::scan() {
+            Ok(s) => s,
+            Err(e) => {
+                eprintln!("{}", i18n::l().read_proc.replace("{}", &e.to_string()));
+                exit(1);
+            }
+        },
     };
     let scan = access::filter_scan(scan, &allowed, identity.uid);
     let masters = scan.masters.clone();

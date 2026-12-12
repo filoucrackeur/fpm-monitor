@@ -73,9 +73,31 @@ pub fn allowed_names(identity: &Identity, cfg: &Config) -> Option<HashSet<String
 }
 
 /// Keeps only the configuration of the allowed pools.
-pub fn filter_config(cfg: Config, allowed: &Option<HashSet<String>>) -> Config {
+///
+/// A pool whose configured `user` does not match the launcher is still kept
+/// when the scan shows it running under the launcher: PHP-FPM ignores `user`
+/// when it does not run as root, so the configuration alone can be misleading.
+/// The version must match too, so a stopped pool from another PHP version is
+/// not pulled in by a running pool that happens to share its name.
+pub fn filter_config(
+    cfg: Config,
+    allowed: &Option<HashSet<String>>,
+    scan: Option<&ScanResult>,
+    uid: Option<u32>,
+) -> Config {
     let Some(allowed) = allowed else {
         return cfg;
+    };
+    let owned = |name: &str, version: Option<&str>| {
+        uid.is_some_and(|uid| {
+            scan.is_some_and(|scan| {
+                scan.pools.iter().any(|pool| {
+                    pool.name == name
+                        && pool.uid == Some(uid)
+                        && pool.version.as_deref() == version
+                })
+            })
+        })
     };
     Config {
         pools: cfg
@@ -87,7 +109,7 @@ pub fn filter_config(cfg: Config, allowed: &Option<HashSet<String>>) -> Config {
                 } else {
                     &pool.name
                 };
-                allowed.contains(name)
+                allowed.contains(name) || owned(name, pool.version.as_deref())
             })
             .collect(),
         ..cfg
@@ -251,7 +273,7 @@ mod tests {
         let allowed = allowed_names(&user, &cfg).unwrap();
         assert_eq!(allowed, ["www".to_string()].into_iter().collect());
 
-        let filtered = filter_config(cfg, &Some(allowed.clone()));
+        let filtered = filter_config(cfg, &Some(allowed.clone()), None, Some(1000));
         assert!(filtered.pools.contains_key("www"));
         assert!(!filtered.pools.contains_key("api"));
 
@@ -323,6 +345,54 @@ mod tests {
     }
 
     #[test]
+    fn config_filter_uses_live_ownership_when_user_is_ignored() {
+        // PHP-FPM ignores `user` when it does not run as root: the 8.6 pool
+        // runs as the launcher, so its configuration stays visible. The
+        // stopped 8.5 pool with the same name must not come along.
+        let user = identity(Some(1000), Some("philippe"));
+        let mut cfg = Config::default();
+        let mut old = pool(Some("_www"));
+        old.name = "www".into();
+        old.version = Some("8.5".into());
+        let mut current = pool(Some("_www"));
+        current.name = "www".into();
+        current.version = Some("8.6".into());
+        cfg.pools.insert("www@8.5".into(), old);
+        cfg.pools.insert("www@8.6".into(), current);
+        let allowed = allowed_names(&user, &cfg).unwrap();
+        assert!(allowed.is_empty());
+
+        let scan = ScanResult {
+            pools: vec![crate::proc::PoolScan {
+                name: "www".into(),
+                version: Some("8.6".into()),
+                master: Some(42),
+                uid: Some(1000),
+                ..Default::default()
+            }],
+            masters: vec![42],
+            master_info: vec![owned_master(42, 1000)],
+        };
+        let filtered = filter_config(cfg.clone(), &Some(allowed.clone()), Some(&scan), Some(1000));
+        assert!(filtered.pools.contains_key("www@8.6"));
+        assert!(!filtered.pools.contains_key("www@8.5"));
+
+        // A live pool owned by somebody else unlocks nothing.
+        let foreign = ScanResult {
+            pools: vec![crate::proc::PoolScan {
+                name: "www".into(),
+                version: Some("8.6".into()),
+                uid: Some(2000),
+                ..Default::default()
+            }],
+            masters: vec![],
+            master_info: vec![],
+        };
+        let filtered = filter_config(cfg, &Some(allowed), Some(&foreign), Some(1000));
+        assert!(filtered.pools.is_empty());
+    }
+
+    #[test]
     fn worker_owner_decides_not_the_pool_name() {
         // A container started by root whose only pool runs as the launcher,
         // without any configuration file on the host: the pool is theirs, and
@@ -368,7 +438,7 @@ mod tests {
             masters: vec![42],
             master_info: Vec::new(),
         };
-        assert!(filter_config(cfg.clone(), &None).pools.contains_key("api"));
+        assert!(filter_config(cfg.clone(), &None, None, Some(1000)).pools.contains_key("api"));
         let kept = filter_scan(scan, &None, Some(0));
         assert_eq!(kept.pools.len(), 1);
         assert_eq!(kept.masters, vec![42]);
