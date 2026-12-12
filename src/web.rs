@@ -61,10 +61,10 @@ fn font_bytes(path: &str) -> Option<&'static [u8]> {
         .find(|(route, _)| *route == path)
         .map(|(_, body)| *body)
 }
-/// Official PHP favicon served at /favicon.ico.
+/// fpm-monitor favicon served at /favicon.ico.
 const FAVICON: &[u8] = include_bytes!("web/favicon.ico");
-/// PHP logo as included in the `phpinfo()` output (image data URI).
-const PHP_LOGO: &[u8] = include_bytes!("web/php-logo.png");
+/// Elephant mascot shown in the web header, served at /elephant.png.
+const ELEPHANT: &[u8] = include_bytes!("web/elephant.png");
 
 #[derive(Clone)]
 pub struct WorkerView {
@@ -1026,7 +1026,7 @@ fn route(server: &Server, path: &str, query: &str) -> Response {
         "/api/i18n" => Response::new(200, JSON, i18n_json()),
         "/api/phpinfo" => phpinfo_route(server, query),
         "/favicon.ico" => Response::new(200, "image/x-icon", FAVICON),
-        "/php-logo.png" => Response::image(PHP_LOGO),
+        "/elephant.png" => Response::image(ELEPHANT),
         _ => match font_bytes(path) {
             Some(body) => Response::font(body),
             None => Response::text(404, "not found\n"),
@@ -1949,6 +1949,9 @@ mod tests {
         assert!(response.contains("Content-Type: text/html; charset=utf-8"));
         assert!(response.contains("fpm-monitor"));
         assert!(response.contains("class=\"brand-logo\""));
+        assert!(response.contains("src=\"/elephant.png\""));
+        assert!(response.contains("class=\"brand-link\" href=\"/\""));
+        assert!(response.contains("<h1>fpm<span>-</span>monitor</h1>"));
         assert!(response.contains("id=\"theme\""));
         assert!(response.contains("data-theme"));
         assert!(response.contains("details.workers"));
@@ -2033,9 +2036,9 @@ mod tests {
     }
 
     #[test]
-    fn route_serves_the_official_php_logo() {
+    fn route_serves_the_elephant_mascot() {
         let state = mock_state();
-        let response = route(&state, "/php-logo.png");
+        let response = route(&state, "/elephant.png");
         assert_eq!(response.status, 200);
         assert_eq!(response.content_type, "image/png");
         assert_eq!(&response.body[..4], b"\x89PNG");
