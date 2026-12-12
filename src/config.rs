@@ -30,8 +30,12 @@ pub struct Installation {
 
 /// Extracts a PHP version from a config or executable path.
 ///
-/// Recognises `/etc/php/8.2/fpm/pool.d/www.conf`,
-/// `/opt/homebrew/etc/php/8.3/php-fpm.conf` and `php-fpm8.4` binaries.
+/// Recognises `/etc/php/8.6/fpm/pool.d/www.conf`,
+/// `/opt/homebrew/etc/php/8.6/php-fpm.conf`, `php-fpm8.6` binaries and
+/// `php8.6-fpm.service` units.
+///
+/// The version is read from the path itself, so newer branches (8.5, 8.6 and
+/// later) are supported without maintaining a fixed list.
 pub fn version_from_path(path: &Path) -> Option<String> {
     let parts: Vec<String> = path
         .components()
@@ -963,8 +967,8 @@ mod tests {
     fn discovers_debian_and_homebrew_versioned_layouts() {
         let mut dir = std::env::temp_dir();
         dir.push(format!("fpm-monitor-test-versioned-{}", std::process::id()));
-        let debian = dir.join("debian/8.4/fpm");
-        let homebrew = dir.join("homebrew/8.4");
+        let debian = dir.join("debian/8.6/fpm");
+        let homebrew = dir.join("homebrew/8.6");
         fs::create_dir_all(debian.join("pool.d")).unwrap();
         fs::create_dir_all(homebrew.join("pool.d")).unwrap();
         fs::write(debian.join("php-fpm.conf"), "[global]\n").unwrap();
@@ -983,16 +987,16 @@ mod tests {
 
         assert!(files
             .iter()
-            .any(|p| p.ends_with("debian/8.4/fpm/php-fpm.conf")));
+            .any(|p| p.ends_with("debian/8.6/fpm/php-fpm.conf")));
         assert!(files
             .iter()
-            .any(|p| p.ends_with("debian/8.4/fpm/pool.d/www.conf")));
+            .any(|p| p.ends_with("debian/8.6/fpm/pool.d/www.conf")));
         assert!(files
             .iter()
-            .any(|p| p.ends_with("homebrew/8.4/php-fpm.conf")));
+            .any(|p| p.ends_with("homebrew/8.6/php-fpm.conf")));
         assert!(files
             .iter()
-            .any(|p| p.ends_with("homebrew/8.4/pool.d/app.conf")));
+            .any(|p| p.ends_with("homebrew/8.6/pool.d/app.conf")));
 
         fs::remove_dir_all(&dir).ok();
     }
@@ -1027,6 +1031,30 @@ mod tests {
             version_from_path(Path::new("/usr/sbin/php-fpm8.4")).as_deref(),
             Some("8.4")
         );
+        // Current upstream branches are parsed from the path, with no fixed
+        // version list to update when a new PHP release ships.
+        for version in ["8.5", "8.6"] {
+            let debian = format!("/etc/php/{version}/fpm/pool.d/www.conf");
+            assert_eq!(
+                version_from_path(Path::new(&debian)).as_deref(),
+                Some(version)
+            );
+            let homebrew = format!("/opt/homebrew/etc/php/{version}/php-fpm.conf");
+            assert_eq!(
+                version_from_path(Path::new(&homebrew)).as_deref(),
+                Some(version)
+            );
+            let binary = format!("/usr/sbin/php-fpm{version}");
+            assert_eq!(
+                version_from_path(Path::new(&binary)).as_deref(),
+                Some(version)
+            );
+            let unit = format!("php{version}-fpm.service");
+            assert_eq!(
+                version_from_path(Path::new(&unit)).as_deref(),
+                Some(version)
+            );
+        }
         assert_eq!(version_from_path(Path::new("/etc/php-fpm.conf")), None);
         assert_eq!(version_from_path(Path::new("/tmp/php-fpm.conf")), None);
     }
