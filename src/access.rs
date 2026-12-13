@@ -92,9 +92,7 @@ pub fn filter_config(
         uid.is_some_and(|uid| {
             scan.is_some_and(|scan| {
                 scan.pools.iter().any(|pool| {
-                    pool.name == name
-                        && pool.uid == Some(uid)
-                        && pool.version.as_deref() == version
+                    pool.name == name && pool.uid == Some(uid) && pool.version.as_deref() == version
                 })
             })
         })
@@ -438,7 +436,9 @@ mod tests {
             masters: vec![42],
             master_info: Vec::new(),
         };
-        assert!(filter_config(cfg.clone(), &None, None, Some(1000)).pools.contains_key("api"));
+        assert!(filter_config(cfg.clone(), &None, None, Some(1000))
+            .pools
+            .contains_key("api"));
         let kept = filter_scan(scan, &None, Some(0));
         assert_eq!(kept.pools.len(), 1);
         assert_eq!(kept.masters, vec![42]);
