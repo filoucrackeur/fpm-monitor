@@ -1,5 +1,8 @@
 <p align="center">
-  <img src="docs/logo.png" alt="fpm-monitor" width="760">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/logo-dark.png">
+    <img src="docs/logo.png" alt="fpm-monitor" width="760">
+  </picture>
 </p>
 
 # fpm-monitor
