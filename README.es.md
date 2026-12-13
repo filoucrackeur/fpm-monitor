@@ -139,7 +139,7 @@ curl -fsSL https://raw.githubusercontent.com/filoucrackeur/fpm-monitor/main/inst
 
 ```sh
 ./install.sh --bin target/release/fpm-monitor
-./install.sh --version 1.9.0 --dir "$HOME/.local/bin"
+./install.sh --version 1.10.0 --dir "$HOME/.local/bin"
 ./install.sh --uninstall
 ```
 
